@@ -175,7 +175,7 @@ class DownloaderManifestTests(unittest.TestCase):
 
     def test_simulate_does_not_request_snapshots_or_write_artifacts(self):
         capture = self.root / 'args.json'
-        self.executable('yt-dlp', '#!/usr/bin/env python3\nimport json, os, sys\nopen(os.environ["TEST_ARGS"], "w").write(json.dumps(sys.argv[1:]))\n')
+        self.executable('yt-dlp', '#!/usr/bin/env python3\nimport json, os, sys\nopen(os.environ["TEST_ARGS"], "w").write(json.dumps(sys.argv[1:]))\nprint(json.dumps({"id":"video123", "title":"Example", "upload_date":"20240203"}))\n')
         result = self.invoke('download', 'https://www.youtube.com/watch?v=video123', 'yes', 'yes',
                             env={'TEST_ARGS': str(capture), 'YOUTUBE_DOWNLOAD_DIR': str(self.output)})
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -186,18 +186,22 @@ class DownloaderManifestTests(unittest.TestCase):
         self.assertIn('--no-write-auto-subs', args)
         self.assertIn('youtube:skip=translated_subs', args)
         self.assertNotIn('--load-info-json', args)
+        self.assertIn('2024-02-03', result.stdout)
         self.assertEqual([path.name for path in self.output.iterdir()], [self.media.name])
 
     def test_download_uses_separate_run_paths_and_cleans_private_metadata(self):
         capture = self.root / 'args.json'
-        self.executable('yt-dlp', '#!/usr/bin/env python3\nimport json, os, sys\nopen(os.environ["TEST_ARGS"], "w").write(json.dumps(sys.argv[1:]))\nsys.exit(9)\n')
+        self.executable('yt-dlp', '#!/usr/bin/env python3\nimport json, os, sys\n'
+                        'if "--simulate" in sys.argv:\n'
+                        '    print(json.dumps({"id":"video123", "extractor_key":"Youtube", "title":"Example", "upload_date":"20240203", "ext":"mp4"})); sys.exit(0)\n'
+                        'open(os.environ["TEST_ARGS"], "w").write(json.dumps(sys.argv[1:]))\nsys.exit(9)\n')
         result = self.invoke('download', 'https://www.youtube.com/watch?v=video123', 'yes', 'no',
                             env={'TEST_ARGS': str(capture), 'YOUTUBE_DOWNLOAD_DIR': str(self.output)})
         self.assertEqual(result.returncode, 9)
         args = json.loads(capture.read_text(encoding='utf-8'))
         templates = [args[index + 1] for index, value in enumerate(args) if value == '-o']
         self.assertFalse(any(template.startswith('subtitle:') for template in templates))
-        self.assertEqual(templates[0], '%(title)s [%(id)s]/%(title)s [%(id)s].%(ext)s')
+        self.assertEqual(templates[0], '2024-02-03_01/2024-02-03_01.%(ext)s')
         self.assertIn('--no-write-subs', args)
         self.assertIn('--no-write-auto-subs', args)
         self.assertIn('--no-embed-subs', args)
@@ -207,6 +211,7 @@ class DownloaderManifestTests(unittest.TestCase):
         for index, arg in enumerate(args):
             if arg == '--print-to-file':
                 self.assertFalse(Path(args[index + 2]).parent.exists())
+        self.assertFalse(Path(args[args.index('--load-info-json') + 1]).exists())
 
 
     def fake_subtitle_tool(self):

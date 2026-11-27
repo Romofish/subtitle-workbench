@@ -21,6 +21,8 @@ import tempfile
 import uuid
 from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 
+from download_organizer import choose_programme_date, publish_file_if_absent, reserve_destination
+
 
 def downloads_directory():
     """Respect a redirected Windows Downloads known folder when available."""
@@ -107,9 +109,11 @@ def show_settings(settings, tools):
     print(f"yt-dlp：{tools.ytdlp[0]}\n版本：{tools.version}")
     print(f"ffmpeg：{shutil.which('ffmpeg')}")
     print("代理：已显式指定。" if settings.proxy else "代理：未显式指定，使用环境与 yt-dlp 默认配置。")
-    print(f"保存到：{settings.output}/视频标题 [视频ID]/（每个视频独立文件夹）")
+    print(f"保存到：{settings.output}/节目日期_序号/（同日按首次下载顺序编号）")
+    print("日期：节目明确播出日期 → 平台首播/发布日期 → 节目日期未知；不使用下载日期。")
+    print("封面：独立保存 cover.jpg，已有封面保留。")
     print(f"字幕语言：{settings.languages}；字幕下载：{settings.subtitles}；允许自动翻译：{settings.allow_translated}")
-    print("字幕交付：独立 SRT；本次不新增内嵌轨。媒体下载与字幕下载分别报告。")
+    print("字幕交付：独立 SRT；本次不新增内嵌轨。媒体、字幕与封面分别报告。")
 
 
 def remove_empty_work_directories(path):
@@ -134,26 +138,67 @@ def download_video(url, with_subs=None, simulate=False, *, settings=None, tools=
     with_subs = settings.subtitles if with_subs is None else with_subs
     # Frozen Windows yt-dlp executables may ignore PYTHONUTF8. Set their own
     # output encoding too, so non-Latin titles survive captured output.
-    args = ["--encoding", "utf-8", "--no-playlist", "-f", settings.format, "--embed-metadata",
+    args = ["--encoding", "utf-8", "--no-playlist", "--abort-on-error", "-f", settings.format, "--embed-metadata",
             "--merge-output-format", settings.container, "--concurrent-fragments", str(settings.concurrent_fragments),
             "--retries", "3", "--fragment-retries", "3", "--socket-timeout", "20",
-            "-P", "home:" + str(settings.output), "-o", "%(title)s [%(id)s]/%(title)s [%(id)s].%(ext)s",
-            "--no-write-subs", "--no-write-auto-subs", "--no-embed-subs"]
+            "--no-write-subs", "--no-write-auto-subs", "--no-embed-subs",
+            "--no-write-thumbnail", "--no-embed-thumbnail", "--no-write-info-json"]
     if settings.allow_translated != "yes":
         args += ["--extractor-args", "youtube:skip=translated_subs"]
-    elif with_subs == "yes":
-        args += ["--list-subs"]
     if settings.proxy:
         args += ["--proxy", settings.proxy]
+    print("[解析] 正在读取节目日期和可用格式……", flush=True)
+    extracted = subprocess.run([*tools.ytdlp, *tools.js_args, *args,
+                                "--simulate", "--dump-single-json", "--", url],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if extracted.stderr:
+        print(extracted.stderr, end="", file=sys.stderr, flush=True)
+    if extracted.returncode:
+        return extracted.returncode
+    try:
+        info = json.loads(extracted.stdout)
+        if not isinstance(info, dict) or not info.get('id') or info.get('_type') in ('playlist', 'multi_video'):
+            raise ValueError('Expected one video')
+    except (ValueError, TypeError):
+        print('[解析失败] 未取得单个视频的有效元数据，未创建下载目录。')
+        return 1
+    date_info = choose_programme_date(info)
+    date_label = date_info['date'] or '节目日期未知'
+    date_sources = {'title': '标题中的节目日期', 'description': '简介中的播出日期',
+                    'release_date': '平台首播日期', 'upload_date': '平台发布日期',
+                    'unknown': '未找到可靠日期'}
     if simulate:
-        # Native dry run: no scratch directories, snapshots, or caption requests.
-        return subprocess.run([*tools.ytdlp, *tools.js_args, *args,
-                               "--simulate", "--no-quiet", "--", url]).returncode
+        # Preview must not reserve a sequence number or create output artifacts.
+        print(f"[日期预览] {date_label}；依据：{date_sources[date_info['source']]}")
+        print(f"[目录预览] {settings.output / (date_label + '_序号')}（序号在实际下载时分配）")
+        print('[诊断完成] 未下载媒体、字幕或封面。')
+        return 0
+    destination = reserve_destination(settings.output, info, date_info)
+    organization = json.loads((destination / '.download.json').read_text(encoding='utf-8'))
+    print('[节目日期] {}；依据：{}'.format(organization['programme_date'] or '节目日期未知',
+                                       date_sources.get(organization['date_source'], '已保存的日期依据')), flush=True)
+    print(f'[节目目录] {destination}', flush=True)
     with tempfile.TemporaryDirectory(prefix="subtitle-sources-") as scratch:
         metadata = Path(scratch)
         run_id = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ-") + uuid.uuid4().hex[:12]
         media_temp = settings.output / ".yt-dlp-work" / run_id
-        args += ["-P", "temp:" + str(media_temp),
+        # Store signed media addresses only in private temporary files. Removing
+        # webpage_url prevents yt-dlp's load-info error fallback from re-extracting.
+        loaded = copy.deepcopy(info)
+        for key in ('webpage_url', 'requested_downloads', 'requested_subtitles', 'filepath',
+                    '_filename', 'filename', '__files_to_move'):
+            loaded.pop(key, None)
+        source = metadata / 'source.info.json'
+        source.write_text(json.dumps(loaded, ensure_ascii=False), encoding='utf-8')
+        (metadata / 'organization.json').write_text(json.dumps(organization, ensure_ascii=False), encoding='utf-8')
+        template = (destination.name + '/'+ destination.name + '.%(ext)s')
+        # Supply fallback identity/path evidence even if media fails before video:.
+        selected = {key: info.get(key) for key in ('id', 'title', 'webpage_url', 'extractor_key', 'language',
+                                                 'subtitles', 'automatic_captions')}
+        selected['_filename'] = str(destination / (destination.name + '.' + str(info.get('ext') or settings.container)))
+        (metadata / 'selected.jsonl').write_text(json.dumps(selected, ensure_ascii=False)+'\n', encoding='utf-8')
+        args += ["-P", "home:" + str(settings.output), "-o", template,
+                 "-P", "temp:" + str(media_temp),
                  "--print-to-file", "video:%(.{id,title,webpage_url,extractor_key,language,subtitles,automatic_captions,requested_subtitles,_filename,filename,ext})j", str(metadata / "selected.jsonl"),
                  "--print-to-file", "video:%()j", str(metadata / "media-info.jsonl"),
                  "--print-to-file", "before_dl:%(.{id,requested_subtitles,__files_to_move})j", str(metadata / "before_dl.jsonl"),
@@ -161,10 +206,22 @@ def download_video(url, with_subs=None, simulate=False, *, settings=None, tools=
                  "--no-simulate"]
         try:
             print("[媒体阶段] 先下载媒体；字幕失败不会阻断媒体。", flush=True)
-            status = subprocess.run([*tools.ytdlp, *tools.js_args, *args, "--", url]).returncode
+            # yt-dlp appends print-to-file snapshots; fallback evidence is written
+            # separately and restored only if no video-stage snapshot is produced.
+            fallback = (metadata / 'selected.jsonl').read_text(encoding='utf-8')
+            (metadata / 'selected.jsonl').unlink()
+            status = subprocess.run([*tools.ytdlp, *tools.js_args, *args,
+                                     "--load-info-json", str(source)]).returncode
+            if not (metadata / 'selected.jsonl').is_file():
+                (metadata / 'selected.jsonl').write_text(fallback, encoding='utf-8')
+            final = metadata / "after_move.jsonl"
+            media_completed = status == 0 and final.is_file() and bool(final.stat().st_size)
+            if media_completed:
+                download_cover_phase(metadata, info, destination, settings.proxy, tools=tools)
+            else:
+                (metadata / 'cover-results.json').write_text(json.dumps({'status': 'not_attempted_media_failed', 'path': None}), encoding='utf-8')
             if with_subs == "yes":
-                final = metadata / "after_move.jsonl"
-                if status == 0 and final.is_file() and final.stat().st_size:
+                if media_completed:
                     download_subtitle_phase(str(metadata), str(settings.output), settings.languages,
                                             settings.allow_translated, run_id, settings.proxy,
                                             ytdlp_command=tools.ytdlp)
@@ -183,6 +240,57 @@ def download_video(url, with_subs=None, simulate=False, *, settings=None, tools=
             return 0
         finally:
             remove_empty_work_directories(media_temp)
+
+
+def download_cover_phase(scratch, info, destination, proxy, *, tools):
+    """Best-effort thumbnail sidecar; failed cover requests never undo media."""
+    root, destination = Path(scratch), Path(destination)
+    target = destination / 'cover.jpg'
+    result = {'status': 'not_available', 'path': None, 'yt_dlp_exit_code': None}
+    try:
+        if os.path.lexists(target):
+            result.update(status='preserved_existing', path=str(target))
+        elif info.get('thumbnail') or info.get('thumbnails'):
+            stage = root / 'cover'
+            stage.mkdir()
+            loaded = copy.deepcopy(info)
+            for key in ('webpage_url', 'requested_downloads', 'requested_subtitles', 'filepath',
+                        '_filename', 'filename', '__files_to_move'):
+                loaded.pop(key, None)
+            source = stage / 'cover.info.json'
+            source.write_text(json.dumps(loaded, ensure_ascii=False), encoding='utf-8')
+            template = str(stage / 'cover').replace('%', '%%') + '.%(ext)s'
+            args = [*tools.ytdlp, '--encoding', 'utf-8', '--load-info-json', str(source),
+                    '--skip-download', '--no-simulate', '--no-playlist', '--abort-on-error', '--write-thumbnail',
+                    '--convert-thumbnails', 'jpg', '--no-write-subs', '--no-write-auto-subs',
+                    '--no-embed-subs', '--no-embed-metadata', '--no-embed-thumbnail',
+                    '--no-write-info-json', '--retries', '0', '--socket-timeout', '20',
+                    '-o', template, '-o', 'thumbnail:' + template]
+            if proxy:
+                args += ['--proxy', proxy]
+            print('[封面阶段] 保存独立 cover.jpg……', flush=True)
+            response = subprocess.run(args, capture_output=True, text=True, encoding='utf-8',
+                                      errors='replace', timeout=90)
+            result['yt_dlp_exit_code'] = response.returncode
+            picture = stage / 'cover.jpg'
+            if response.returncode == 0 and picture.is_file() and picture.stat().st_size:
+                # Publish only complete files; never retain a partial copy as cover.jpg.
+                saved = publish_file_if_absent(picture, target)
+                result.update(status='saved' if saved else 'preserved_existing', path=str(target))
+            else:
+                result['status'] = 'download_or_conversion_failed'
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        result.update(status='download_or_conversion_failed', error_type=type(error).__name__)
+    (root / 'cover-results.json').write_text(json.dumps(result, ensure_ascii=False), encoding='utf-8')
+    if result['status'] == 'saved':
+        print('[封面] ' + str(target), flush=True)
+    elif result['status'] == 'preserved_existing':
+        print('[封面] 保留已有 cover.jpg。', flush=True)
+    elif result['status'] == 'not_available':
+        print('[封面] 平台未提供封面，视频继续保留。', flush=True)
+    else:
+        print('[封面] 下载或转换未完成；视频已保留，详情见来源记录。', flush=True)
+    return result
 
 def write_source_manifest(scratch, input_url, with_subs, patterns, exit_code, ytdlp_version, run_id, allow_translated="no", *, ffprobe_command=None):
     ffprobe_command = ffprobe_command or ["ffprobe"]
@@ -339,6 +447,10 @@ def write_source_manifest(scratch, input_url, with_subs, patterns, exit_code, yt
         phase = json.loads(phase_path.read_text(encoding='utf-8')) if phase_path.is_file() else None
         plan_path = Path(scratch, 'subtitle-plan.json')
         plan = json.loads(plan_path.read_text(encoding='utf-8')) if plan_path.is_file() else None
+        organization_path = Path(scratch, 'organization.json')
+        organization = json.loads(organization_path.read_text(encoding='utf-8')) if organization_path.is_file() else None
+        cover_path = Path(scratch, 'cover-results.json')
+        cover = json.loads(cover_path.read_text(encoding='utf-8')) if cover_path.is_file() else {'status': 'not_requested', 'path': None}
         if plan is not None:
             selected = {item['language']: item['track'] for item in plan['selected']}
         after_subs = final.get('requested_subtitles') or {}
@@ -404,6 +516,8 @@ def write_source_manifest(scratch, input_url, with_subs, patterns, exit_code, yt
             'download': {'status': 'completed' if completed else 'failed_or_incomplete',
                          'yt_dlp_exit_code': exit_code, 'after_move_confirmed': bool(final)},
             'media': media,
+            'organization': organization,
+            'cover': cover,
             'subtitles': {'enabled': with_subs == 'yes', 'requested_language_patterns': patterns,
                           'allow_translated_subs': allow_translated, 'delivery': 'sidecar_only_no_new_embedded_tracks',
                           'rate_limited': bool(phase and phase.get('rate_limited')),
@@ -555,7 +669,7 @@ def download_subtitle_phase(scratch, output, patterns, allow_translated, run_id,
                 continue
             selected_info = copy.deepcopy(info)
             # Do not re-use stale per-download paths or selection state from the media phase.
-            for key in ('requested_downloads', 'requested_subtitles', 'filepath', '_filename', 'filename', '__files_to_move'):
+            for key in ('webpage_url', 'requested_downloads', 'requested_subtitles', 'filepath', '_filename', 'filename', '__files_to_move'):
                 selected_info.pop(key, None)
             selected_info['subtitles'] = {language: [item['track']]} if item['catalog'] == 'subtitles' else {}
             selected_info['automatic_captions'] = {language: [item['track']]} if item['catalog'] == 'automatic_captions' else {}
@@ -565,9 +679,11 @@ def download_subtitle_phase(scratch, output, patterns, allow_translated, run_id,
             after = root / f'caption-{index}.after.jsonl'
             # Every media and sidecar template includes this run's random identity.
             # No globbing, inferred filenames, or old neighboring files count as evidence.
-            template = str(destination / ('%(title)s [%(id)s].' + run_id + '.%(ext)s'))
+            template = str(destination / (media_path.stem + '.' + run_id)).replace('%', '%%') + '.%(ext)s'
             args = [*ytdlp_command, '--encoding', 'utf-8', '--load-info-json', str(source), '--skip-download', '--no-playlist',
+                    '--abort-on-error',
                     '--write-subs', '--write-auto-subs', '--no-embed-subs', '--no-embed-metadata',
+                    '--no-write-thumbnail', '--no-embed-thumbnail', '--no-write-info-json',
                     '--sub-langs', '^' + re.escape(language) + '$', '--sub-format', 'vtt/srt/best',
                     '--convert-subs', 'srt', '--retries', '0', '--fragment-retries', '0',
                     '--socket-timeout', '20', '--no-simulate', '-P', 'home:' + str(destination),

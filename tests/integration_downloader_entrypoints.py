@@ -32,7 +32,7 @@ def main():
         standalone = base / '独立 下载 ไทย'
         (standalone / 'scripts').mkdir(parents=True)
         for name in ('youtube_download.ps1', 'youtube_download.cmd', 'workbench.ps1', 'workbench.cmd',
-                     'scripts/downloader.py', 'scripts/windows_environment.py'):
+                     'scripts/downloader.py', 'scripts/download_organizer.py', 'scripts/windows_environment.py'):
             shutil.copy2(ROOT / name, standalone / name)
         media = base / 'clip.mp4'
         subprocess.run([ffmpeg, '-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=128x72:r=10:d=2',

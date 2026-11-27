@@ -24,7 +24,7 @@ SE 官方 Mac DMG 自带 FFmpeg/libmpv；仍须核对实际已安装版本。Stu
 ## 接收 Windows 改动
 
 1. 检查 Mac 本地分支、未提交修改与项目数据，再按 [计划第 5 节](se-workflow-plan.md#cross-platform-sync)合并；不按提交时间推断内容新旧，不强制覆盖。
-2. 确认所有新增文件也已传来。Mac 下载入口最小运行集合为根目录 `youtube_download.command` 与 `scripts/downloader.py`，保持目录结构。
+2. 确认所有新增文件也已传来。Mac 下载入口最小运行集合为根目录 `youtube_download.command`、`scripts/downloader.py` 与 `scripts/download_organizer.py`，保持目录结构。
 3. 核对 `.gitattributes`、Bash 文件 LF 以及 `.command` / `.sh` 执行位；ZIP 或拖拽传输可能丢失执行权限。
 4. 保留 Mac 自己的 `.venv`、应用、配置和 `.workbench-data/`；不覆盖为 Windows 对应目录。需要迁移媒体/项目/模型时另列清单。
 5. 在 SE 内重新核对路径、字体、快捷键及 Apple Silicon 可用后端；不要直接复制 Windows `Settings.json` 或插件二进制。
@@ -44,12 +44,15 @@ Windows 已完成两个测试项目的 P0 保全、实际恢复和 SE 打开检�
 
 共享下载核心与包装已改为独立运行；Mac 入口不再自动选择项目 `.venv`，默认查找 Homebrew 或系统兼容全局 `python3`（3.10+）。需要指定解释器时设置 `DOWNLOADER_PYTHON` 完整路径，旧的显式 `WORKBENCH_PYTHON` 仍兼容；入口不读取 Studio `.env`。yt-dlp、FFmpeg/ffprobe 须可被其 PATH 找到，Deno 推荐可用，详见 [下载器说明](downloader.md)。
 
+共享下载器的新整理规则为 `~/Downloads/YouTube/YYYY-MM-DD_01/YYYY-MM-DD_01.mkv`，封面单独保存为 `cover.jpg`。日期优先取明确播出日期，再取平台首播／发布日期，缺失时标为“节目日期未知”，不用下载日期；同日依首次分配顺序编号，相同视频复用目录。已有旧文件不自动迁移；原标题与日期来源随目录保存。同步时必须携带新增的日期归档模块，日期解析、封面及目录行为仍需在 Mac 本机验证。
+
 本轮仅在 Windows Git Bash 检查了 Mac 包装语法、参数和返回码，**Mac 本机 P1 尚未验收**。Windows 的独立入口下载验证不继承为 Mac 通过；须在 Mac 实测依赖、引号中的 `&` URL、中泰字符/空格路径、独立输出和返回码。
 
 ## 本机待执行
 
-- 按 P0 保全有价值的旧项目，按需导出到 SE；项目 ZIP/数据库备份不包含原媒体。
 - 按 P1 验证独立下载入口，再按 P2 配置 SE。
-- 用真实短片及完整视频执行 P3–P5，记录 Mac 自己的模型、速度、错误与修正，不沿用 Windows 结论。
+- 用真实短片及完整视频执行 P3–P5。从同版原声转写和校时，按 [AI 泰译中流程](se-workflow-plan.md#translation-quality) 记录 Mac 实际使用的模型、错误、修正和听校区间。
 - 验证书签、角色和字幕保存重开，检查中泰字形、首中尾同步、IINA 播放及烧录结果。
 - 完成后回写计划执行记录；Windows 未在本机复测的项目仍注明待验。
+
+有价值的旧项目按需保全或导出到 SE。项目 ZIP 与数据库备份不包含原媒体。 [历史项目保全](se-workflow-plan.md#legacy-projects)

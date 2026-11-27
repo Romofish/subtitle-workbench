@@ -1,6 +1,6 @@
 # Windows：SE 主流程交接
 
-更新：2026-10-25。当前计划见 [se-workflow-plan.md](se-workflow-plan.md)。**Windows P0/P1、P2 操作恢复、P4 复制粘贴翻译机制、P5 短样片与 P6 日常入口已验证；泰语语义、上下文/局部重译与最终整片未验收。** Studio 已停止开发且本机旧服务已正常停机，后续继续复用已有软件。
+2026-11-27 更新。日常按 [AI 泰译中流程](se-workflow-plan.md#translation-quality)从原声转写、核对身份和译文。下文工具快照和 P2–P5 试验主要来自 2026-10-25；11 月全片中文初译、整片解码与定点修订见[实战记录](se-workflow-plan.md#9-执行记录)，全片逐句听校仍待完成。
 
 ## 本机软件快照
 
@@ -21,19 +21,11 @@
 
 本机 RTX 4070 已在旧 Studio 的实际引擎日志中使用 CUDA。本轮在 SE GUI 使用 `Whisper CPP → cuBLAS → large-v3-turbo-q5_0 → Thai` 完成指定 60 秒片段的基线和一次 VAD 替代设置运行。引擎运行完成不代表语言质量通过，具体问题见下文 P3。复用证据为 `output/se-validation/engine-audit.json`。安装细节、清单和旧启动方法保存在 [退役安装记录](retired/studio-2026-10-25/docs/windows-setup.md)。
 
-## P0 资料保全结果
-
-本机两测试项目共 16 条字幕，含 1 条人工中文，已完成可恢复项目 ZIP、SQLite 一致性备份、媒体与源码保全；备份实际恢复、媒体重新关联及文本/时间检查通过。原文和中文导出均已在 SE 打开。保全目录为 `output/se-handoff/20261025-212630-P0/`，不随普通 Git 同步。
-
-确认备份与恢复后，旧 Studio 通过 `CTRL_BREAK` 正常停机，数据库内容保持不变。原数据库、媒体、人工稿与源码均保留；后续仅在取回旧资料时使用旧运行入口。Mac 的旧项目仍须在 Mac 本机单独盘点。
-
 ## 后续操作边界
 
 - 按已记录的实测结果接续，核对真实说话人和原文，再完成 P4 内容审阅与 P5 整片交付。Actor、自动备份恢复、复制粘贴翻译和短样片机制已验证。
-- 自动分人、泰语语义、上下文/局部重译和整片尚未验收。现有英文字幕仅作参考，不能据此宣称恢复了真实泰语原文。
-- Windows P0/P1 已完成。不要把 `setup.cmd`、`start.cmd`、`setup_asr.cmd` 当成新流程前置步骤。
-- 日常使用桌面或开始菜单 `Subtitle Workflow` 组的新 SE/下载器入口；原 `Subtitle Workbench` 组完整保留，仅在需要取回历史资料时使用旧 Studio 入口。
-- 全量旧安装器存在复用判断待检查项：正常更新过的 Aegisub 文件可能被当作不完整安装。优先直接使用已有程序，勿盲目执行 `--only all` 重装。
+- 真实说话人、泰语语义和局部重译按素材分别验收。仅在原声仍无法辨认或独立初译后的双向质检中逐段参考英文。
+- 日常使用桌面或开始菜单 `Subtitle Workflow` 组的新 SE/下载器入口，复用已安装组件。
 
 ## P2 实测与 P3 识别记录
 
@@ -47,9 +39,9 @@ P2 的 Actor 持久化及自动备份恢复已在 `p2-persistence-test.ass` 测�
 
 ## 最小日常操作
 
-1. 打开原片和原语字幕；另存审阅稿，需角色/样式时使用 ASS。原片、原始识别结果、人工稿分别保留。
+1. 打开同版原片和从原声生成的泰语转写稿。另存审阅稿，需角色/样式时使用 ASS。原片、原始识别结果、人工稿分别保留。
 2. 选句按 `F5` 回放；存疑处按 `Ctrl+Shift+B` 添加中文书签，例如“待核对：语义/重复/说话人未确认”。未经核实的说话人保持未确认。
-3. 按 `Ctrl+Shift+O` 或 `File → Open original subtitle` 开启双栏；条数不等时选 `Show all original lines`，参考保持只读。英文文件只作参考，不冒充泰语原文。
+3. 原声辨认不了或译后质检时，可按 `Ctrl+Shift+O` 或 `File → Open original subtitle` 开启双栏，英文参考保持只读。条数不等时选 `Show all original lines`，按时间和含义找对应区间。待确认的英文线索保留在复核清单里。
 4. 分别保存原文与译文；保存、交接 ASS/SRT 时同时保留完整文件名加 `.SE.bookmarks` 的旁文件，例如 `clip-review.ass.SE.bookmarks`。当前审阅稿为 `output/se-validation/clip-review.ass`，关闭重开后核对书签和文本；不要依赖普通字幕文件单独携带备注。
 
 ## P4 复制粘贴翻译与 P5 短样片
@@ -82,6 +74,8 @@ SE 的 Play 按钮调起本机默认 PotPlayer；在关闭外挂字幕显示时�
 
 `.cmd` 直接调用 `youtube_download.ps1`；旧 `workbench.ps1 download` / `workbench.cmd download` 仍可使用，下载分支提前转入独立入口。自动查找兼容全局 Python，不再自动选择 `.venv` 或读取 Studio `.env`；下载核心自行查找已有工具。指定解释器使用 `DOWNLOADER_PYTHON`，指定工具目录使用 `WORKBENCH_TOOLS_DIR`。详见 [下载器说明](downloader.md)。
 
+当前最小文件集合为 `youtube_download.cmd`、`youtube_download.ps1`、`scripts/downloader.py`、`scripts/download_organizer.py`、`scripts/windows_environment.py`，保持目录结构。新下载会在系统 Downloads 的 `YouTube/` 下按节目日期与同日序号建立目录，例如 `2026-11-20_01/2026-11-20_01.mkv`，并单独保存 `cover.jpg`。日期按明确播出日期、平台首播／发布日期逐级取值，未知时单列，不使用下载日期；相同视频复用新规则目录，已有旧文件不自动改名。`--simulate` 可预览日期，不分配序号或写下载文件；封面失败不影响已完成媒体，已有封面不覆盖。
+
 Windows P1 已通过 17 项下载器单测、5 项入口契约测试及 7 个真实工具离线场景；四个 Windows 入口还在无 Studio 文件的最小目录完成本地 HTTP 下载，验证含 `&` URL、中泰空格路径、独立输出和返回码 0/1/2。证据为 `output/se-validation/p1-download-validation.json`。这些工程检查不代表外网限流、字幕语言或 SE 成片质量通过。
 
 缺下载工具时只处理缺失项，Python 已有则复用；旧 `setup.cmd` 提示已移除。日常下载支持 Python 3.10+，可选安装器 `scripts/install_windows_tools.py --only core` 需要全局 Python 3.11+，不会在下载时自动执行。
@@ -90,8 +84,15 @@ Windows P1 已通过 17 项下载器单测、5 项入口契约测试及 7 个真
 
 - 完整视频、英文参考字幕与来源清单位于 `output/windows-validation/downloads/`；不重复下载作为 SE 验收前提。
 - `output/windows-validation/YouTube-7WbgUplUHWE-10m57s-60s.mp4` 为 10:57 起 60 秒片段。
-- 旧 Studio 短片转写有明显重复；整片首次导入失败，最后修复未完成真实整片 API 重跑。仅用于比较问题，不作为完成的字幕。
 - 已有 `clip-burned-draft.mp4` 是命令行渲染/字形测试，含测试文字，不是 SE 烧录或翻译质量验收结果。
 - 本地 `output/` 和 `test-results/` 被 Git 忽略，Mac 源码同步不会取得它们。单独迁移素材时保存来源与时间轴。
 
-先完成 SE 的真实素材闭环，再将实际结果写入计划。无需为退役 Studio 追补浏览器多人预览或全套应用回归。
+把本机实际听校和输出结果写入主计划。
+
+## P0 资料保全结果
+
+本机两测试项目共 16 条字幕，含 1 条人工中文，已完成可恢复项目 ZIP、SQLite 一致性备份、媒体与源码保全；备份实际恢复、媒体重新关联及文本/时间检查通过。原文和中文导出均已在 SE 打开。保全目录为 `output/se-handoff/20261025-212630-P0/`，不随普通 Git 同步。
+
+确认备份与恢复后，旧 Studio 通过 `CTRL_BREAK` 正常停机，数据库内容保持不变。原数据库、媒体、人工稿与源码均保留；后续仅在取回旧资料时使用旧运行入口。Mac 的旧项目仍须在 Mac 本机单独盘点。
+
+原 `Subtitle Workbench` 组与 `setup.cmd`、`start.cmd`、`setup_asr.cmd` 保留供取回历史资料。全量旧安装器可能把正常更新过的 Aegisub 文件当成安装不完整，日常直接复用已有程序。详见 [历史项目保全](se-workflow-plan.md#legacy-projects)。

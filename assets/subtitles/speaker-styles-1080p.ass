@@ -1,0 +1,18 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+YCbCr Matrix: TV.709
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Lena,Microsoft YaHei,46,&H00FFC7E7,&H00FFC7E7,&H00000000,&H30141414,0,0,0,0,100,100,0,0,4,1.8,7,2,120,120,126,1
+Style: Miu,Microsoft YaHei,46,&H009DE0FF,&H009DE0FF,&H00000000,&H30141414,0,0,0,0,100,100,0,0,4,1.8,7,2,120,120,126,1
+Style: Ann,Microsoft YaHei,46,&H00FFECC9,&H00FFECC9,&H00000000,&H30141414,0,0,0,0,100,100,0,0,4,1.8,7,2,120,120,126,1
+Style: Unconfirmed,Microsoft YaHei,46,&H00FFFFFF,&H00FFFFFF,&H00000000,&H30141414,0,0,0,0,100,100,0,0,4,1.8,7,2,120,120,126,1
+Style: Offscreen,Microsoft YaHei,46,&H00FFFFFF,&H00FFFFFF,&H00000000,&H30141414,0,0,0,0,100,100,0,0,4,1.8,7,2,120,120,126,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
