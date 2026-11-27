@@ -18,7 +18,7 @@
 | HandBrake | 已有 1.11.2 | 复用 `C:\Program Files (x86)\HandBrake\HandBrake.exe` |
 | Node / Git | 已有 22.17.0 / 2.53.0.windows.2 | 复用；SE 日常制作不依赖 Node |
 | 可复用 Whisper 组件 | 1.9.5 对应 b5454 CUDA 包、large-v3-turbo-q5_0 | 已复制到 SE 的 cuBLAS/模型目录并逐文件核对哈希；SE 内泰语短片运行完成，语义未验 |
-| 显卡人声分离（BS-RoFormer） | `audio-separator` 0.48.0、PyTorch 2.6.0+cu124、`model_bs_roformer_ep_317_sdr_12.9755.ckpt` | 便携环境位于 `vocal-separator\venv\Scripts\audio-separator.exe`，模型在 `vocal-separator\models\`；RTX 4070 实测 44.1 kHz WAV 的 180 秒段和 360 秒段分别耗时 1 分 35 秒和 3 分 30 秒，模型准备和下载另计。长片可分段运行及续跑，见[路径 A](se-workflow-plan.md#translation-quality) |
+| 显卡人声分离（BS-RoFormer） | `audio-separator` 0.48.0、PyTorch 2.6.0+cu124、`model_bs_roformer_ep_317_sdr_12.9755.ckpt` | 便携环境位于 `vocal-separator\venv\Scripts\audio-separator.exe`，模型在 `vocal-separator\models\`；RTX 4070 已验证试片及长片分段分离。制作时按[路径 A](se-workflow-plan.md#translation-quality)核查覆盖范围和配对时码 |
 
 本机 RTX 4070 已在旧 Studio 的实际引擎日志中使用 CUDA。本轮在 SE GUI 使用 `Whisper CPP → cuBLAS → large-v3-turbo-q5_0 → Thai` 完成指定 60 秒片段的基线和一次 VAD 替代设置运行。引擎运行完成不代表语言质量通过，具体问题见下文 P3。复用证据为 `output/se-validation/engine-audit.json`。安装细节、清单和旧启动方法保存在 [退役安装记录](retired/studio-2026-10-25/docs/windows-setup.md)。
 
