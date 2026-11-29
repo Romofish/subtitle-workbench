@@ -187,6 +187,7 @@ class DownloaderManifestTests(unittest.TestCase):
         self.assertIn('youtube:skip=translated_subs', args)
         self.assertNotIn('--load-info-json', args)
         self.assertIn('2024-02-03', result.stdout)
+        self.assertIn('2024-02-03_序号 Example', result.stdout)
         self.assertEqual([path.name for path in self.output.iterdir()], [self.media.name])
 
     def test_download_uses_separate_run_paths_and_cleans_private_metadata(self):
@@ -201,7 +202,7 @@ class DownloaderManifestTests(unittest.TestCase):
         args = json.loads(capture.read_text(encoding='utf-8'))
         templates = [args[index + 1] for index, value in enumerate(args) if value == '-o']
         self.assertFalse(any(template.startswith('subtitle:') for template in templates))
-        self.assertEqual(templates[0], '2024-02-03_01/2024-02-03_01.%(ext)s')
+        self.assertEqual(templates[0], '2024-02-03_01 Example/2024-02-03_01.%(ext)s')
         self.assertIn('--no-write-subs', args)
         self.assertIn('--no-write-auto-subs', args)
         self.assertIn('--no-embed-subs', args)
@@ -329,7 +330,7 @@ if mode!='missing_stage':
         result, phase, _ = self.run_subtitle_phase()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         saved_path = Path(phase['files'][0]['path'])
-        self.assertEqual(saved_path.parent, self.output)
+        self.assertEqual(saved_path.parent, self.output / '中文字幕制作' / '工作稿' / '平台字幕')
         self.assertIn('标题 สวัสดี', saved_path.name)
         result, doc = self.manifest(run_id='current-run')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

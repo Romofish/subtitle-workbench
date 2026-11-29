@@ -1,0 +1,8 @@
+.source-captions legend {font-weight:600}
+.source-caption-row {display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;padding:10px 0;border-bottom:1px solid var(--border,#ddd)}
+.source-caption-row small {color:var(--muted);overflow-wrap:anywhere}
+.source-caption-row .studio-link {width:100%}
+.source-captions .caption-checkbox {display:inline-flex;align-items:center;gap:6px;overflow-wrap:anywhere}
+.source-captions details {margin-top:16px}
+.source-captions summary {cursor:pointer}
+.source-captions details .studio-grid {margin:14px 0}

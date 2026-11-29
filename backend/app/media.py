@@ -11,6 +11,19 @@ from fastapi.responses import StreamingResponse
 from .store import uid
 
 
+def file_stamp(path: Path) -> list[int]:
+    stat = path.stat()
+    return [stat.st_size, stat.st_mtime_ns]
+
+
+def linked_media_available(record: dict) -> bool:
+    try:
+        path = Path(record['path'])
+        return path.is_file() and (not record.get('linked_stat') or file_stamp(path) == record['linked_stat'])
+    except (KeyError, OSError, ValueError):
+        return False
+
+
 def probe(path: Path) -> dict:
     if not shutil.which('ffprobe'):
         return {'duration_ms': None, 'streams': [], 'probe_error': 'ffprobe not installed'}
@@ -18,7 +31,11 @@ def probe(path: Path) -> dict:
         result = subprocess.run(['ffprobe', '-v', 'error', '-show_format', '-show_streams', '-of', 'json', str(path)], capture_output=True, timeout=40, check=True)
         data = json.loads(result.stdout)
         duration = data.get('format', {}).get('duration')
-        streams = [{key: stream[key] for key in ('index', 'codec_type', 'codec_name', 'width', 'height', 'sample_rate', 'channels', 'start_time', 'duration', 'tags') if key in stream} for stream in data.get('streams', [])]
+        streams = [{key: stream[key] for key in ('index', 'codec_type', 'codec_name', 'width', 'height', 'sample_aspect_ratio', 'display_aspect_ratio', 'sample_rate', 'channels', 'start_time', 'duration', 'tags') if key in stream} for stream in data.get('streams', [])]
+        for stream, raw in zip(streams, data.get('streams', [])):
+            rotations = [v['rotation'] for v in raw.get('side_data_list', []) if 'rotation' in v]
+            if rotations:
+                stream['side_data_list'] = [{'rotation': rotations[0]}]
         return {'duration_ms': round(float(duration) * 1000) if duration is not None else None, 'streams': streams, 'probe_error': None}
     except (subprocess.SubprocessError, ValueError, OSError):
         return {'duration_ms': None, 'streams': [], 'probe_error': 'Media inspection failed; verify file format'}

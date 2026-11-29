@@ -1,58 +1,33 @@
-# Mac：SE 主流程交接
+# Mac 上使用 Subtitle Edit 和下载器
 
-更新：2026-10-25。当前计划见 [se-workflow-plan.md](se-workflow-plan.md)。**Studio 已停止开发；本轮未连接 Mac 复核现状。** 本文列出的安装事实来自 2026-10-23 前后的历史记录，下一对话须先检查实际机器，不重复安装已有组件。
+Apple Silicon Mac 曾安装 Subtitle Edit 5.3.0 arm64。可以先在“应用程序”或项目 `tools/mac-apps/` 查找 `Subtitle Edit.app`。仓库保存了安装包的版本、架构与校验值。[安装包清单](../tools/mac-apps/manifest.json)
 
-## 可复用的历史安装
+## 启动和工作稿
 
-记录环境为 Apple Silicon M4、16 GB 内存、macOS 15.8。
+打开 SE，载入同版视频与 UTF-8 SRT。需要保留样式或 Actor 时使用 ASS。接收带书签的工作稿时，把字幕及其 `.SE.bookmarks` 旁文件放在同一目录，重新打开核对。换机后在 SE 里重新选择字体、播放器和识别引擎，先用一段真实素材回放、另存并检查结果。[字幕工作流](subtitle-workflow.md)
 
-| 工具 | 历史版本 / 位置 | 新流程用途 |
-|---|---|---|
-| Subtitle Edit | 5.3.0 arm64，曾安装在 `tools/mac-apps/` | 主编辑器；若已移到 Applications，使用实际位置 |
-| IINA | 1.5.0 Universal | 原片、软字幕与成片播放检查 |
-| LosslessCut | 3.70.1 arm64 | 按需粗剪 |
-| Aegisub | 3.5.1 arm64 | SE 不便完成的特殊排版 |
-| HandBrake | 1.11.2 Universal | 明确需要时转码/烧录 |
-| FFmpeg / ffprobe | 9.0.2，`/opt/homebrew/bin/` | 下载器与媒体探测 |
-| yt-dlp | 2026.08.19，`/opt/homebrew/bin/yt-dlp` | 下载器，执行时核对当前版本 |
-| Python / Node | 曾使用 Python 3.13.7、Node 24.5.0 | 下载器使用兼容系统 Python；SE 日常流程不依赖 Node/Studio 虚拟环境 |
+Windows 的 cuBLAS 配置依赖 NVIDIA GPU。Mac 需要在 SE 中选择本机可用的引擎。现有记录尚未验证 Mac 上的整套 SE 原声识别、听校和烧录。[验证记录](workflow-validation.md)
 
-历史 `.app` 安装、架构、签名与公证已有记录；GUI 播放、SE 内识别、翻译和烧录未完成整体验收。详见 [旧 Mac 安装记录](retired/studio-2026-10-25/docs/mac-setup.md)，不要把其旧 Studio 安装步骤当作当前任务。
+## 下载原片
 
-SE 官方 Mac DMG 自带 FFmpeg/libmpv；仍须核对实际已安装版本。Studio 的 `tools/asr/` 引擎和模型不等于 SE 已配置；模型只有在格式、版本和校验相容时才复用。[SE 官方安装说明](https://github.com/SubtitleEdit/subtitleedit/tree/v5.3.0#-system-requirements)
+从仓库根目录运行。下例中的 `VIDEO_ID` 替换为实际视频 ID。
 
-## 接收 Windows 改动
-
-1. 检查 Mac 本地分支、未提交修改与项目数据，再按 [计划第 5 节](se-workflow-plan.md#cross-platform-sync)合并；不按提交时间推断内容新旧，不强制覆盖。
-2. 确认所有新增文件也已传来。Mac 下载入口最小运行集合为根目录 `youtube_download.command`、`scripts/downloader.py` 与 `scripts/download_organizer.py`，保持目录结构。
-3. 核对 `.gitattributes`、Bash 文件 LF 以及 `.command` / `.sh` 执行位；ZIP 或拖拽传输可能丢失执行权限。
-4. 保留 Mac 自己的 `.venv`、应用、配置和 `.workbench-data/`；不覆盖为 Windows 对应目录。需要迁移媒体/项目/模型时另列清单。
-5. 在 SE 内重新核对路径、字体、快捷键及 Apple Silicon 可用后端；不要直接复制 Windows `Settings.json` 或插件二进制。
-
-仓库的 `examples/timing-check.mp4` 是可随源码保留的合成样例；真实视频、字幕成果和验证输出通常被 Git 忽略，需单独传输。同步后不用运行旧 `start.command` 验证 SE，旧入口可能触发 Studio 环境安装。
-
-Windows 已完成两个测试项目的 P0 保全、实际恢复和 SE 打开检查，备份在 `output/se-handoff/20261025-212630-P0/`。这不涵盖 Mac 本机项目，也不会随源码自动传来；Mac 仍须独立盘点、保全和验证，勿覆盖两机同名数据目录。
-
-## 当前下载入口
-
-在仓库根目录：
-
-```sh
+```bash
 ./youtube_download.command --check
-./youtube_download.command 'https://www.youtube.com/watch?v=7WbgUplUHWE&t=657s'
+./youtube_download.command --simulate 'https://www.youtube.com/watch?v=VIDEO_ID'
+./youtube_download.command 'https://www.youtube.com/watch?v=VIDEO_ID'
 ```
 
-共享下载核心与包装已改为独立运行；Mac 入口不再自动选择项目 `.venv`，默认查找 Homebrew 或系统兼容全局 `python3`（3.10+）。需要指定解释器时设置 `DOWNLOADER_PYTHON` 完整路径，旧的显式 `WORKBENCH_PYTHON` 仍兼容；入口不读取 Studio `.env`。yt-dlp、FFmpeg/ffprobe 须可被其 PATH 找到，Deno 推荐可用，详见 [下载器说明](downloader.md)。
+入口使用 Python 3.10+，可从 Homebrew 或系统全局安装查找。需要指定时，用 `DOWNLOADER_PYTHON` 设置解释器的完整路径。`--check` 检查本地依赖，`--simulate` 请求视频元数据并预览节目目录。依赖、实际下载归档规则及返回结果见[独立下载器](downloader.md)。
 
-共享下载器的新整理规则为 `~/Downloads/YouTube/YYYY-MM-DD_01/YYYY-MM-DD_01.mkv`，封面单独保存为 `cover.jpg`。日期优先取明确播出日期，再取平台首播／发布日期，缺失时标为“节目日期未知”，不用下载日期；同日依首次分配顺序编号，相同视频复用目录。已有旧文件不自动迁移；原标题与日期来源随目录保存。同步时必须携带新增的日期归档模块，日期解析、封面及目录行为仍需在 Mac 本机验证。
+## 接收 Windows 工作稿
 
-本轮仅在 Windows Git Bash 检查了 Mac 包装语法、参数和返回码，**Mac 本机 P1 尚未验收**。Windows 的独立入口下载验证不继承为 Mac 通过；须在 Mac 实测依赖、引号中的 `&` URL、中泰字符/空格路径、独立输出和返回码。
+- 接收代码时检查内容差异和未跟踪文件。保留 `.gitattributes`，确认 `.command` 文件为 LF 行尾且有执行权限。手工拷贝丢失执行位时，在仓库根目录运行 `chmod +x youtube_download.command`。[跨平台交接](subtitle-workflow.md#cross-platform-sync)
+- 原片、分离轨、字幕、书签、字体及本机识别模型单独交接。复用字幕前先核对视频版本、时长及试片的首尾对应关系。
+- 新目录命名及 Mac 包装的完整下载仍需在 Mac 实机验证。Windows Git Bash 只覆盖包装语法、参数和退出状态。
 
-## 本机待执行
+## Windows 运行，Mac 审阅
 
-- 按 P1 验证独立下载入口，再按 P2 配置 SE。
-- 用真实短片及完整视频执行 P3–P5。从同版原声转写和校时，按 [AI 泰译中流程](se-workflow-plan.md#translation-quality) 记录 Mac 实际使用的模型、错误、修正和听校区间。
-- 验证书签、角色和字幕保存重开，检查中泰字形、首中尾同步、IINA 播放及烧录结果。
-- 完成后回写计划执行记录；Windows 未在本机复测的项目仍注明待验。
+Windows 负责 CUDA 分离、分人和批量听写。Mac 用项目 ZIP、同版原片和带书签的 ASS／SRT 轻量审阅。在 Mac 恢复为新项目后按 SHA-256 重关联媒体，核对字体、画幅和首尾时轴。制作总库随仓库同步；声纹库、账户密钥及整机数据库备份留在 Windows。SE 改稿连同书签和对应的交付基线一起交回。
 
-有价值的旧项目按需保全或导出到 SE。项目 ZIP 与数据库备份不包含原媒体。 [历史项目保全](se-workflow-plan.md#legacy-projects)
+在已配置 Tailscale 和 SSH 的两台设备间，可在 Mac 运行 `ssh -NT -L 127.0.0.1:18765:127.0.0.1:18765 用户@Windows的Tailscale主机名`，再用浏览器打开 [本机 Studio](http://127.0.0.1:18765)。两端端口按 Windows 启动器实际显示值设置为相同值。这样 Studio 可继续监听 Windows 回环地址。

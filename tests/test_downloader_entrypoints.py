@@ -22,7 +22,7 @@ class DownloaderEntryTests(unittest.TestCase):
         self.root = Path(temporary.name) / '中文 ไทย space'
         self.root.mkdir()
         (self.root / 'scripts').mkdir()
-        for name in ('youtube_download.ps1', 'youtube_download.cmd', 'youtube_download.command',
+        for name in ('youtube_download.ps1', 'youtube_download.cmd', 'youtube_download.command', 'ch3_download.cmd',
                      'workbench.ps1', 'workbench.cmd'):
             shutil.copy2(ROOT / name, self.root / name)
         (self.root / 'scripts/downloader.py').write_text(
@@ -82,6 +82,17 @@ class DownloaderEntryTests(unittest.TestCase):
                                  '-File', str(self.root / 'youtube_download.ps1'), '--check'], 1)
         self.assertIn('DOWNLOADER_PYTHON', result.stdout)
         self.assertFalse(self.capture.exists())
+
+    @unittest.skipUnless(os.name == 'nt' and POWERSHELL, 'Windows shell required')
+    def test_ch3_cmd_dispatches_to_ch3_without_installing_browser_for_offline_list(self):
+        (self.root / 'scripts/downloader.py').rename(self.root / 'scripts/ch3_download.py')
+        self.env['ENTRY_EXIT'] = '8'
+        target = self.root / 'ch3_download.cmd'
+        self.run_entry(f'"{os.environ["COMSPEC"]}" /d /s /c ""{target}" --list-my-safe-zone"', 8)
+        captured = json.loads(self.capture.read_text(encoding='utf-8'))
+        self.assertEqual(captured['args'], ['--list-my-safe-zone'])
+        self.assertEqual(captured['prefix'], captured['base_prefix'])
+        self.assertFalse((self.root / '.runtime/ch3-downloader').exists())
 
     @unittest.skipUnless(os.name == 'nt', 'Windows dispatcher required')
     def test_legacy_dispatcher_runs_downloader_script_without_studio_environment(self):

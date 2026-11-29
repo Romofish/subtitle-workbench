@@ -1,0 +1,44 @@
+.studio {max-width:1080px;margin:0 auto;display:grid;gap:18px;padding-bottom:32px}
+.model-watch {display:grid;gap:12px}
+.model-watch h3,.model-watch p {margin:0}
+.model-watch pre {white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.6}
+.model-watch details {padding-block:8px;border-bottom:1px solid var(--border,#ddd)}
+.model-watch summary {cursor:pointer;overflow-wrap:anywhere}
+.model-watch table {border-collapse:collapse;width:100%;font-size:13px}
+.model-watch th,.model-watch td {text-align:left;padding:6px;border-bottom:1px solid var(--border,#ddd)}
+.model-watch textarea {min-height:80px}
+.queue tr.at-playhead .index-cell {box-shadow:inset 3px 0 #477960;color:#306849;font-weight:700}
+.player-context {flex-wrap:wrap}
+.studio-title,.studio-run {display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.studio-title h1 {margin:0;font-size:clamp(24px,3vw,36px);letter-spacing:-.04em}
+.studio-title p,.studio-run span,.studio-source>span,.speaker-evidence p {color:var(--muted);font-size:13px}
+.studio-panel {background:var(--panel,#fff);border:1px solid var(--border,#dfdce8);border-radius:14px;padding:clamp(16px,2.4vw,28px)}
+.studio-panel h2 {display:flex;align-items:center;gap:10px;margin:0 0 20px;font-size:18px}
+.studio-link,.studio-clips>div,.voice-choices {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.studio-link input {flex:1 1 220px;min-width:0}
+.studio input,.studio select {padding:9px 10px;border:1px solid var(--border,#d6d4df);border-radius:7px;min-width:0;background:var(--panel,#fff);color:inherit}
+.studio button,.voice-choices button {display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.studio fieldset {min-width:0;padding:0;border:0;margin:0}.studio fieldset:disabled {opacity:.66}
+.studio label {display:grid;gap:7px;font-size:13px;font-weight:550;min-width:0}
+.studio select {width:100%;font-weight:400}.studio-source {display:grid;gap:8px;margin-top:18px}
+.studio-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:18px}
+.studio-run {margin-top:20px}.studio-clips {border-top:1px solid var(--border,#e2deea);margin-top:18px;padding-top:14px}
+.studio-clips summary {cursor:pointer;font-size:13px}.studio-clips>div {margin-top:14px;gap:16px}.studio-clips input {width:90px}
+.studio a {color:#5741a4;text-decoration:underline;text-underline-offset:3px}
+.speaker-evidence {border-bottom:1px solid var(--border,#e2deea);padding:10px 0;display:grid;gap:7px}
+.speaker-evidence p {margin:0}.voice-choices button {padding:4px 10px;font-size:12px}
+.stem-list {display:grid;gap:5px}.stem-list label {display:flex;align-items:center;gap:7px;font-size:12px}
+.stem-list audio {height:32px;min-width:0;max-width:250px;flex:1}
+.draft-bar {padding:12px 16px;margin-bottom:14px}
+.draft-controls,.compare-actions,.engine-choices,.draft-settings form {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.draft-controls strong {display:flex;align-items:center;gap:7px}.draft-controls span,.draft-settings,.same-audio {font-size:13px}
+.draft-controls select,.compare-actions select,.draft-settings input,.draft-settings select {border:1px solid var(--border,#d6d4df);border-radius:6px;padding:7px;max-width:100%}
+.draft-settings {margin-top:10px}.draft-settings summary,.same-audio summary {cursor:pointer;font-weight:600}
+.draft-settings form {align-items:end;margin-top:8px}.draft-settings label{display:grid;gap:5px}
+.cue-gloss {grid-column:1/-1;flex:1 0 100%;padding:10px 12px;background:#f4f2fa;border-radius:6px}
+.cue-gloss strong{font-size:12px;color:#5d4b80}.cue-gloss p {margin:4px 0 0;line-height:1.55;white-space:pre-wrap}
+.queue-gloss {color:#584b6c;font-size:13px;line-height:1.55;margin-top:4px;white-space:pre-wrap}
+.same-audio {margin:0 14px 10px}.same-audio fieldset {border:0;padding:8px 0;margin:0;min-width:0}
+.engine-choices {padding:5px 0 10px}.engine-choices label {display:inline-flex;align-items:center;gap:4px}
+.same-audio article {border-top:1px solid var(--border,#dedce5);padding:8px 0}
+.same-audio article p {margin:4px 0;overflow-wrap:anywhere}

@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import tempfile
 import zipfile
@@ -20,14 +21,16 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr, field_validator, model_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from .studio_caption_origin import SourceType, check_origin, edition_hash, preserve_imported_track, router as caption_origin_router
 from . import media as media_utils
 from . import asr
-from .store import ANNOTATION_DEFAULTS, Conflict, check_revision, consistent_backup, create_project, data_dir, list_projects, mutate_project, now, read_project, segment, uid
+from .project_folders import router as project_folders_router
+from .store import ANNOTATION_DEFAULTS, Conflict, check_revision, consistent_backup, create_project, data_dir, list_projects, mutate_project, now, read_project, segment, set_project_removed, uid
 from .subtitles import live_segments, new_segment, parse_subtitles, refresh_risks, serialize
 
 @asynccontextmanager
 async def lifespan(_app):
-    for summary in list_projects():
+    for summary in list_projects(include_removed=True):
         preview = (summary.get('media') or {}).get('preview') or {}
         if preview.get('status') in ('queued', 'running'):
             def recover(project):
@@ -60,7 +63,7 @@ async def local_origin_only(request: Request, call_next):
     return response
 
 
-SourceType = Literal['platform_regular', 'platform_auto', 'auto_translation', 'external_asr', 'local_asr', 'human_import', 'unknown']
+
 
 
 def valid_speaker(value: str) -> bool:
@@ -77,14 +80,20 @@ class PatchSegment(BaseModel):
     end_ms: int | None = Field(default=None, ge=1)
     review_status: Literal['unreviewed', 'needs_review', 'reviewed'] | None = None
     speaker: StrictStr | None = Field(default=None, max_length=100)
+    addressee: StrictStr | None = Field(default=None, max_length=100)
     overlap: StrictBool | None = None
     unclear: StrictBool | None = None
+    confidence_grade: Literal['', 'A', 'B', 'C', 'D'] | None = None
+    special_review: StrictBool | None = None
+    special_review_note: StrictStr | None = Field(default=None, max_length=500)
+    review_note: StrictStr | None = Field(default=None, max_length=4000)
+    kind: Literal['dialogue', 'song', 'screen', 'note'] | None = None
 
-    @field_validator('speaker')
+    @field_validator('speaker', 'addressee')
     @classmethod
     def single_line_speaker(cls, value):
         if value is not None and not valid_speaker(value):
-            raise ValueError('Speaker must be a single-line label without control characters')
+            raise ValueError('Expected a single-line name without control characters')
         return value
 
 
@@ -154,12 +163,26 @@ def attachment(data: bytes, filename: str, media_type: str) -> Response:
 
 @app.get('/api/health')
 def health():
-    return {'status': 'ok', 'service': 'subtitle-workbench', 'version': '0.1.0', 'ffmpeg': bool(shutil.which('ffmpeg')), 'ffprobe': bool(shutil.which('ffprobe'))}
+    return {'status': 'ok', 'service': 'subtitle-workbench', 'version': '0.1.0',
+            'instance': hashlib.sha256(os.fsencode(str(data_dir()))).hexdigest(),
+            'ffmpeg': bool(shutil.which('ffmpeg')), 'ffprobe': bool(shutil.which('ffprobe'))}
 
 
 @app.get('/api/projects')
-def projects():
-    return {'projects': list_projects()}
+def projects(include_removed: bool = False):
+    return {'projects': list_projects(include_removed=include_removed)}
+
+
+app.include_router(project_folders_router)
+
+
+class ProjectVisibility(BaseModel):
+    removed: StrictBool
+
+
+@app.put('/api/projects/{pid}/visibility', status_code=204)
+def project_visibility(pid: str, body: ProjectVisibility):
+    set_project_removed(pid, body.removed)
 
 
 @app.get('/api/asr/status')
@@ -206,7 +229,10 @@ async def transcribe(media: UploadFile = File(...), name: str = Form(''),
 
 
 @app.post('/api/projects/import', status_code=201)
-async def import_project(subtitle: UploadFile = File(...), media: UploadFile | None = File(None), name: str = Form('Untitled project'), language: str = Form('unknown'), source_type: SourceType = Form('human_import'), source_note: str = Form(''), audio_track: int | None = Form(None)):
+async def import_project(subtitle: UploadFile = File(...), media: UploadFile | None = File(None), name: str = Form('Untitled project'), language: str = Form('unknown'), source_type: SourceType = Form('human_import'), source_note: str = Form('', max_length=1200), audio_track: int | None = Form(None), same_edition: bool = Form(False)):
+    check_origin(source_type,source_note)
+    if same_edition and not (media and media.filename):
+        raise HTTPException(422, '请提供本期原片或暂缓确认版本。')
     if len(name) > 500:
         raise HTTPException(422, 'Project name cannot exceed 500 characters')
     raw = await subtitle.read(20 * 1024 * 1024 + 1)
@@ -226,6 +252,7 @@ async def import_project(subtitle: UploadFile = File(...), media: UploadFile | N
                     raise HTTPException(422, 'Selected audio track does not exist in this media')
                 media_record['selected_audio_track'] = audio_track
         project = {'project_id': pid, 'name': name.strip() or original_name, 'schema_version': 1, 'document_revision': 1, 'created_at': now(), 'updated_at': now(), 'target_language': 'zh-Hans', 'language': language, 'glossary_version': 0, 'glossary': [], 'media': media_record, 'track': {'track_id': uid(), 'language': language, 'source_type': source_type, 'source_note': source_note, 'filename': original_name, 'sha256': hashlib.sha256(raw).hexdigest(), 'media_id': media_record['media_id'] if media_record else None, 'confidence': 'user_declared'}, 'segments': segments, 'candidates': [], 'jobs': [], 'revisions': [], 'reference_tracks': [], 'exports': []}
+        preserve_imported_track(project,same_edition)
         refresh_risks(project)
         return create_project(project)
     except Exception:
@@ -235,62 +262,137 @@ async def import_project(subtitle: UploadFile = File(...), media: UploadFile | N
 
 @app.get('/api/projects/{pid}')
 def get_project(pid: str):
-    return read_project(pid)
+    project = read_project(pid)
+    media = project.get('media') or {}
+    if media.get('linked_stat') and not media_utils.linked_media_available(media):
+        media['status'] = 'missing'
+    return project
+
+
+def apply_segment_patch(project, sid: str, body: PatchSegment):
+    item = segment(project, sid)
+    check_revision(item, body.base_revision)
+    values = body.model_dump(exclude_unset=True, exclude={'base_revision'})
+    if any(value is None for value in values.values()):
+        raise HTTPException(422, 'Fields cannot be null')
+    start, end = values.get('start_ms', item['start_ms']), values.get('end_ms', item['end_ms'])
+    if end <= start:
+        raise HTTPException(422, 'end_ms must be later than start_ms')
+    if 'source_text' in values and not values['source_text'].strip():
+        raise HTTPException(422, 'Source text cannot be empty')
+    source_changed = 'source_text' in values and values['source_text'] != item['source_text']
+    time_changed = start != item['start_ms'] or end != item['end_ms']
+    annotation_changed = any(name in values and values[name] != item.get(name, default)
+                             for name, default in ANNOTATION_DEFAULTS.items() if name in ('speaker','addressee','overlap','unclear','kind'))
+    item.update(values)
+    if 'zh_text' in values:
+        invalidate_candidates(project)
+        item['manual_zh'] = True
+        item['translation_stale'] = False
+        if body.review_status is None:
+            item['review_status'] = 'needs_review'
+    if source_changed:
+        item['source_revision'] += 1
+        item['translation_stale'] = bool(item['zh_text'])
+        item['review_status'] = 'needs_review'
+        invalidate_candidates(project)
+        ordered = live_segments(project)
+        position = next(i for i, value in enumerate(ordered) if value['segment_id'] == sid)
+        for neighbor in ordered[max(0, position - 2):position + 3]:
+            if neighbor['segment_id'] != sid and neighbor['zh_text']:
+                neighbor['context_changed'] = True
+                neighbor['review_status'] = 'needs_review'
+                neighbor['revision'] += 1
+    if time_changed:
+        item['timing_changed'] = True
+        item['review_status'] = 'needs_review'
+        invalidate_candidates(project, {sid})
+    if annotation_changed:
+        item['review_status'] = 'needs_review'
+        invalidate_candidates(project, {sid})
+    if 'asr_timing_repaired' in item.get('asr_warnings', []) and (time_changed or body.review_status == 'reviewed'):
+        item['asr_timing_reviewed'] = True
+    if body.review_status == 'reviewed' and not (source_changed or time_changed or annotation_changed):
+        item['translation_stale'] = False
+        item['timing_changed'] = False
+        item['context_changed'] = False
+    item['revision'] += 1
+    refresh_risks(project)
+    return {'segment_id': sid}
 
 
 @app.patch('/api/projects/{pid}/segments/{sid}')
 def patch_segment(pid: str, sid: str, body: PatchSegment):
-    def change(project):
+    return mutate_project(pid, 'human', 'edit_segment', lambda p: apply_segment_patch(p,sid,body))
+
+
+class BatchAnnotate(BaseModel):
+    """One undoable annotation change across many cues, e.g. the same speaker for a selection."""
+    model_config = ConfigDict(extra='forbid')
+    base_revisions: dict[str, int] = Field(min_length=1, max_length=5000)
+    speaker: StrictStr | None = Field(default=None, max_length=100)
+    addressee: StrictStr | None = Field(default=None, max_length=100)
+    overlap: StrictBool | None = None
+    unclear: StrictBool | None = None
+    review_status: Literal['unreviewed', 'needs_review', 'reviewed'] | None = None
+    # Only fill speaker/addressee where the cue has none yet; flags and status still apply.
+    only_empty: bool = False
+
+    @field_validator('speaker', 'addressee')
+    @classmethod
+    def single_line_name(cls, value):
+        if value is not None and not valid_speaker(value):
+            raise ValueError('Expected a single-line name without control characters')
+        return value
+
+
+def apply_batch_annotation(project, body: BatchAnnotate):
+    fields = body.model_dump(exclude_unset=True, exclude={'base_revisions', 'only_empty', 'review_status'})
+    if any(value is None for value in fields.values()):
+        raise HTTPException(422, 'Fields cannot be null')
+    if not fields and body.review_status is None:
+        raise HTTPException(422, '请选择要批量修改的字段')
+    items = []
+    for sid, revision in body.base_revisions.items():
         item = segment(project, sid)
-        check_revision(item, body.base_revision)
-        values = body.model_dump(exclude_unset=True, exclude={'base_revision'})
-        if any(value is None for value in values.values()):
-            raise HTTPException(422, 'Fields cannot be null')
-        start, end = values.get('start_ms', item['start_ms']), values.get('end_ms', item['end_ms'])
-        if end <= start:
-            raise HTTPException(422, 'end_ms must be later than start_ms')
-        if 'source_text' in values and not values['source_text'].strip():
-            raise HTTPException(422, 'Source text cannot be empty')
-        source_changed = 'source_text' in values and values['source_text'] != item['source_text']
-        time_changed = start != item['start_ms'] or end != item['end_ms']
-        annotation_changed = any(name in values and values[name] != item.get(name, default)
-                                 for name, default in ANNOTATION_DEFAULTS.items())
+        check_revision(item, revision)
+        items.append(item)
+    changed = []
+    for item in items:
+        values = {}
+        for name, value in fields.items():
+            if isinstance(value, str):
+                value = value.strip()
+                if body.only_empty and item.get(name, '').strip():
+                    continue
+            if item.get(name, ANNOTATION_DEFAULTS.get(name)) != value:
+                values[name] = value
+        status = item['review_status']
+        if values:
+            # A changed speaker or flag needs a fresh listen unless the user says they heard every cue.
+            status = body.review_status or 'needs_review'
+        elif body.review_status:
+            status = body.review_status
+        if not values and status == item['review_status']:
+            continue
         item.update(values)
-        if 'zh_text' in values:
-            invalidate_candidates(project)
-            item['manual_zh'] = True
-            item['translation_stale'] = False
-            if body.review_status is None:
-                item['review_status'] = 'needs_review'
-        if source_changed:
-            item['source_revision'] += 1
-            item['translation_stale'] = bool(item['zh_text'])
-            item['review_status'] = 'needs_review'
-            invalidate_candidates(project)
-            ordered = live_segments(project)
-            position = next(i for i, value in enumerate(ordered) if value['segment_id'] == sid)
-            for neighbor in ordered[max(0, position - 2):position + 3]:
-                if neighbor['segment_id'] != sid and neighbor['zh_text']:
-                    neighbor['context_changed'] = True
-                    neighbor['review_status'] = 'needs_review'
-                    neighbor['revision'] += 1
-        if time_changed:
-            item['timing_changed'] = True
-            item['review_status'] = 'needs_review'
-            invalidate_candidates(project, {sid})
-        if annotation_changed:
-            item['review_status'] = 'needs_review'
-            invalidate_candidates(project, {sid})
-        if 'asr_timing_repaired' in item.get('asr_warnings', []) and (time_changed or body.review_status == 'reviewed'):
-            item['asr_timing_reviewed'] = True
-        if body.review_status == 'reviewed' and not (source_changed or time_changed or annotation_changed):
+        item['review_status'] = status
+        if status == 'reviewed' and not values:
             item['translation_stale'] = False
             item['timing_changed'] = False
             item['context_changed'] = False
         item['revision'] += 1
-        refresh_risks(project)
-        return {'segment_id': sid}
-    return mutate_project(pid, 'human', 'edit_segment', change)
+        changed.append(item['segment_id'])
+    if not changed:
+        raise HTTPException(422, '所选字幕已是目标值，没有需要修改的内容')
+    invalidate_candidates(project, set(changed))
+    refresh_risks(project)
+    return {'applied': len(changed), 'segment_ids': changed}
+
+
+@app.post('/api/projects/{pid}/segments/batch-annotate')
+def batch_annotate(pid: str, body: BatchAnnotate):
+    return mutate_project(pid, 'human', 'batch_annotate', lambda p: apply_batch_annotation(p, body))
 
 
 @app.post('/api/projects/{pid}/split')
@@ -338,9 +440,9 @@ def merge_segments(pid: str, body: Merge):
         if positions != list(range(positions[0], positions[-1] + 1)):
             raise HTTPException(422, 'Only consecutive subtitles can be merged')
         merged = new_segment(min(s['start_ms'] for s in items), max(s['end_ms'] for s in items), body.source_text, body.zh_text, [ordered_ids[i] for i in positions])
-        speakers = {item.get('speaker', '') for item in items}
-        # Never guess which identity describes a merged multi-speaker interval.
-        merged['speaker'] = speakers.pop() if len(speakers) == 1 else ''
+        for role in ('speaker', 'addressee'):
+            names = {item.get(role, '') for item in items}
+            merged[role] = names.pop() if len(names) == 1 else ''
         merged['overlap'] = any(item.get('overlap', False) for item in items)
         merged['unclear'] = any(item.get('unclear', False) for item in items)
         merged['review_status'] = 'needs_review'
@@ -415,7 +517,7 @@ def undo(pid: str, body: Undo):
 @app.get('/api/projects/{pid}/media')
 def get_media(pid: str, request: Request):
     media = read_project(pid).get('media')
-    if not media or not media.get('path'):
+    if not media or not media_utils.linked_media_available(media):
         raise HTTPException(404, 'Media missing; relink original media')
     return media_utils.stream_file(Path(media['path']), request)
 
@@ -428,7 +530,7 @@ def create_preview(pid: str, background_tasks: BackgroundTasks):
     preview_id = uid()
     def change(project):
         media = project.get('media')
-        if not media or not media.get('path') or not Path(media['path']).is_file():
+        if not media or not media_utils.linked_media_available(media):
             raise HTTPException(422, 'Relink the original media before generating a preview')
         if (media.get('preview') or {}).get('status') in ('queued', 'running'):
             raise Conflict('Preview generation is already running')
@@ -448,10 +550,30 @@ def get_preview(pid: str, request: Request):
 
 
 @app.post('/api/projects/{pid}/relink')
-async def relink(pid: str, media: UploadFile = File(...)):
+async def relink(pid: str, media: UploadFile = File(...), bind_first: bool = Form(False), audio_track: int | None = Form(None)):
     project = read_project(pid)
     if not project.get('media'):
-        raise HTTPException(422, 'This subtitle-only project has no media fingerprint; import a new media-bound project')
+        if not bind_first:
+            raise HTTPException(422, '此项目尚未绑定媒体，请先确认要使用的同版原片。')
+        path, digest = await save_upload(media, data_dir() / 'projects' / pid)
+        try:
+            record = media_utils.describe(path, Path(media.filename or 'media').name, pid, digest)
+            if audio_track is not None:
+                if audio_track not in [s['index'] for s in record['streams'] if s['codec_type']=='audio']:
+                    raise HTTPException(422, '所选原声音轨不存在。')
+                record['selected_audio_track'] = audio_track
+            if record.get('selected_audio_track') is None:
+                raise HTTPException(422, '需要含有可识别音轨的原片或原声文件。')
+            def attach(value):
+                if value.get('media'):
+                    raise Conflict('项目已关联原片，请刷新后核对版本。', value['document_revision'])
+                value['media'] = record
+                value['track']['media_id'] = record['media_id']
+                return {'media_id':record['media_id']}
+            return mutate_project(pid, 'human', 'bind_original_audio', attach, undoable=False)
+        except Exception:
+            path.unlink(missing_ok=True)
+            raise
     path, digest = await save_upload(media, data_dir() / 'projects' / pid)
     if digest != project['media']['sha256']:
         path.unlink(missing_ok=True)
@@ -466,6 +588,7 @@ async def relink(pid: str, media: UploadFile = File(...)):
             value['media'].update(refreshed)
             value['media'].update(requires_audio_preview=len(audio_streams) > 1, audio_track_count=len(audio_streams))
         value['media'].update({'path': str(path), 'status': 'available', 'url': f'/api/projects/{pid}/media'})
+        value['media'].pop('linked_stat', None)
         return {'media_id': value['media']['media_id']}
     return mutate_project(pid, 'human', 'relink_media', change, undoable=False)
 
@@ -492,9 +615,14 @@ def export_project(pid: str, format: str = 'srt', mode: str = 'bilingual', bundl
 
 
 def portable(project: dict) -> dict:
+    from .studio_drafts import portable_drafts
     output = copy.deepcopy(project)
+    drafts = portable_drafts(project['project_id'])
+    if any(drafts.values()):
+        output['studio_draft_archive'] = drafts
     if output.get('media'):
         output['media'].pop('path', None)
+        output['media'].pop('linked_stat', None)
         output['media']['status'] = 'missing'
         output['media']['url'] = None
         if output['media'].get('preview'):
@@ -523,11 +651,18 @@ def backup_project(pid: str):
 
 
 def validate_segment_annotations(item: dict):
-    if 'speaker' in item and not valid_speaker(item['speaker']):
-        raise HTTPException(422, 'Invalid speaker label: expected a single-line string of at most 100 characters')
-    for name in ('overlap', 'unclear', 'asr_timing_reviewed'):
+    studio_official_refs.validate_reference_audits(item)
+    for role in ('speaker', 'addressee'):
+        if role in item and not valid_speaker(item[role]):
+            raise HTTPException(422, f'Invalid {role} label: expected a single-line string of at most 100 characters')
+    for name in ('overlap', 'unclear', 'asr_timing_reviewed', 'special_review'):
         if name in item and type(item[name]) is not bool:
             raise HTTPException(422, f'Invalid {name}: expected a boolean')
+    if item.get('confidence_grade', '') not in ('', 'A', 'B', 'C', 'D'):
+        raise HTTPException(422, 'Invalid confidence grade')
+    for field, maximum in (('special_review_note', 500), ('review_note', 4000)):
+        if not isinstance(item.get(field, ''), str) or len(item.get(field, '')) > maximum:
+            raise HTTPException(422, 'Invalid ' + field)
     if 'asr_warnings' in item:
         warnings = item['asr_warnings']
         allowed = {'asr_repetition', 'asr_long_segment', 'asr_timing_repaired'}
@@ -546,6 +681,14 @@ def validate_restore(project: dict):
         raise HTTPException(422, 'Invalid project metadata')
     if not isinstance(project['created_at'], str) or not isinstance(project['updated_at'], str):
         raise HTTPException(422, 'Invalid project timestamps')
+    tags = project.get('kb_tags', [])
+    if (not isinstance(tags, list) or len(tags) > 64 or
+            any(not isinstance(tag, str) or len(tag) > 80 for tag in tags)):
+        raise HTTPException(422, 'Invalid project knowledge tags')
+    if not isinstance(project.get('episode_note', ''), str) or len(project.get('episode_note', '')) > 600:
+        raise HTTPException(422, 'Invalid episode note')
+    from .studio_review_diff import validate_production_reviews
+    validate_production_reviews(project)
     for key in ('revisions', 'candidates', 'glossary', 'jobs', 'reference_tracks', 'exports', 'glossary_history'):
         if key in project and (not isinstance(project[key], list) or any(not isinstance(v, dict) for v in project[key])):
             raise HTTPException(422, f'Invalid project {key}')
@@ -580,6 +723,11 @@ def validate_restore(project: dict):
                 if state is not None:
                     validate_segment_annotations(state)
     for track in project.get('reference_tracks', []):
+        if any(not isinstance(track[k], str) for k in ('track_id', 'source_type', 'language', 'source_note') if track.get(k) is not None):
+            raise HTTPException(422, '参考轨的标识、来源和语言字段应为文字。')
+        digest=track.get('media_sha256')
+        if digest and (not isinstance(digest,str) or len(digest)!=64 or any(c not in '0123456789abcdef' for c in digest)):
+            raise HTTPException(422, '参考轨原片指纹无效。')
         if 'segments' in track:
             if not isinstance(track['segments'], list) or any(not isinstance(item, dict) for item in track['segments']):
                 raise HTTPException(422, 'Invalid reference-track subtitles')
@@ -597,6 +745,12 @@ def validate_restore(project: dict):
             raise HTTPException(422, 'Invalid media duration')
         if media.get('preview') is not None and not isinstance(media['preview'], dict):
             raise HTTPException(422, 'Invalid media preview')
+    archive_source = project.get('archive_source')
+    if archive_source is not None and (not isinstance(archive_source, dict) or
+            archive_source.get('platform') not in ('YouTube', 'CH3+', '本地') or
+            (archive_source.get('date') is not None and
+             (not isinstance(archive_source['date'], str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', archive_source['date'])))):
+        raise HTTPException(422, 'Invalid archive source')
     seen = set()
     for item in project['segments']:
         if not isinstance(item, dict):
@@ -640,18 +794,30 @@ async def restore(file: UploadFile = File(...)):
             project = json.loads(raw)
     except (json.JSONDecodeError, UnicodeDecodeError, zipfile.BadZipFile, KeyError) as error:
         raise HTTPException(422, 'Invalid project JSON/ZIP') from error
+    from .studio_drafts import validate_archive, restore_drafts
     validate_restore(project)
+    drafts = project.pop('studio_draft_archive', {})
+    validate_archive(drafts)
     original_id = project['project_id']
     pid = uid()
     project['project_id'] = pid
     project['restored_from_project_id'] = original_id
     project['name'] += ' (恢复)'
     project['updated_at'] = now()
+    tags = project.get('kb_tags', [])
+    if (not isinstance(tags, list) or len(tags) > 64 or
+            any(not isinstance(tag, str) or len(tag) > 80 for tag in tags)):
+        raise HTTPException(422, 'Invalid project knowledge tags')
+    if not isinstance(project.get('episode_note', ''), str) or len(project.get('episode_note', '')) > 600:
+        raise HTTPException(422, 'Invalid episode note')
+    from .studio_review_diff import validate_production_reviews
+    validate_production_reviews(project)
     for key in ('revisions', 'candidates', 'glossary', 'jobs', 'reference_tracks', 'exports'):
         project.setdefault(key, [])
     project.setdefault('glossary_version', 0)
     if project.get('media'):
         project['media'].pop('path', None)
+        project['media'].pop('linked_stat', None)
         if project['media'].get('preview'):
             project['media']['preview'].pop('path', None)
             project['media']['preview']['status'] = 'missing'
@@ -671,7 +837,7 @@ async def restore(file: UploadFile = File(...)):
         directory = data_dir() / 'projects' / pid
         directory.mkdir(parents=True, exist_ok=True)
         (directory / 'original-subtitle').write_bytes(original)
-    return create_project(project)
+    return create_project(project, lambda conn, pid: restore_drafts(conn, pid, drafts))
 
 
 @app.post('/api/projects/{pid}/reimport-preview')
@@ -696,11 +862,17 @@ async def reimport_preview(pid: str, subtitle: UploadFile = File(...), manifest:
 
 
 @app.post('/api/projects/{pid}/reference-tracks')
-async def reference_track(pid: str, subtitle: UploadFile = File(...), language: str = Form('unknown'), source_type: SourceType = Form('human_import')):
+async def reference_track(pid: str, subtitle: UploadFile = File(...), language: str = Form('unknown'),
+                          source_type: SourceType = Form('human_import'), source_note: str = Form('',max_length=1200),
+                          same_edition: bool = Form(False)):
+    check_origin(source_type,source_note)
     raw = await subtitle.read(20 * 1024 * 1024 + 1)
     cues = parse_subtitles(raw, subtitle.filename or '')
     def change(project):
         track = {'track_id': uid(), 'filename': Path(subtitle.filename or 'reference.srt').name, 'language': language, 'source_type': source_type, 'sha256': hashlib.sha256(raw).hexdigest(), 'segments': cues, 'created_at': now()}
+        if same_edition and not edition_hash(project,True):
+            raise HTTPException(422, '请先关联本期原片，再确认版本。')
+        track.update(source_note=source_note.strip(),media_sha256=edition_hash(project,same_edition),confidence='user_declared')
         project['reference_tracks'].append(track)
         return {'track_id': track['track_id']}
     return mutate_project(pid, 'human', 'import_reference_track', change, undoable=False)
@@ -722,6 +894,30 @@ except ModuleNotFoundError as error:
         raise
 else:
     app.include_router(ai_router)
+
+from .studio import router as studio_router
+from .studio_drafts import router as studio_draft_router
+from .studio_compare import router as studio_compare_router
+app.include_router(studio_router)
+app.include_router(studio_draft_router)
+app.include_router(studio_compare_router)
+from . import studio_gemini, studio_scene_planner, studio_voices, studio_watch
+app.include_router(studio_gemini.router)
+app.include_router(studio_scene_planner.router)
+app.include_router(studio_voices.router)
+app.include_router(studio_watch.router)
+from . import studio_kb_ai, studio_kb_sync, studio_review_diff, studio_export, studio_gemini_api, studio_monthly, studio_codex_review
+
+app.include_router(studio_kb_sync.router)
+app.include_router(studio_kb_ai.router)
+app.include_router(studio_review_diff.router)
+app.include_router(studio_export.router)
+app.include_router(studio_gemini_api.router)
+app.include_router(studio_monthly.router)
+app.include_router(studio_codex_review.router)
+from . import studio_official_refs
+app.include_router(studio_official_refs.router)
+app.include_router(caption_origin_router)
 
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / 'frontend' / 'dist'
 if (FRONTEND_DIST / 'assets').is_dir():

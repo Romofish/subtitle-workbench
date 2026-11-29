@@ -60,7 +60,7 @@ sys.exit(subprocess.run([os.environ['REAL_YTDLP']] + args).returncode)
             return {"ext": "vtt", "url": "https://www.youtube.com/api/timedtext?" + query,
                     "data": "WEBVTT\n\n00:00:00.000 --> 00:00:01.500\n" + text + "\n"}
         info = {
-            "id": "offline001", "title": "离线 ไทย [test] | 2024-07-19", "extractor_key": "Youtube",
+            "id": "offline001", "title": "离线 ไทย [test] %DOWNLOADER_TITLE% | 2024-07-19", "extractor_key": "Youtube",
             "webpage_url": "https://www.youtube.com/watch?v=offline001&tracking=remove-me",
             "release_date": "20240801", "upload_date": "20240802",
             "thumbnail": thumbnail.as_uri(),
@@ -75,12 +75,14 @@ sys.exit(subprocess.run([os.environ['REAL_YTDLP']] + args).returncode)
                 "zh-Hans": [subtitle("你好", "lang=th&tlang=zh-Hans&kind=asr")],
             },
         }
+        folder_title = "离线 ไทย [test] %DOWNLOADER_TITLE% ｜ 2024-07-19"
+
         def run(simulate="no", allow_translated="no", languages="th.*,zh.*,en.*", expected_status=0):
             fixture.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
             env = dict(os.environ, YOUTUBE_DOWNLOAD_DIR=str(output), PROXY_URL="",
                        REAL_YTDLP=actual_ytdlp, FIXTURE_JSON=str(fixture),
                        PYTHONUTF8="1", PYTHONIOENCODING="utf-8",
-                       ALLOW_TRANSLATED_SUBS=allow_translated, SUB_LANGS=languages,
+                       ALLOW_TRANSLATED_SUBS=allow_translated, SUB_LANGS=languages, DOWNLOADER_TITLE="expanded",
                        NO_PROXY="127.0.0.1,localhost", no_proxy="127.0.0.1,localhost")
             driver = """import sys
 sys.path.insert(0, sys.argv[1])
@@ -101,7 +103,7 @@ sys.exit(downloader.download_video('https://www.youtube.com/watch?v=offline001',
         record = json.loads(records[0].read_text(encoding='utf-8'))
         final_path = Path(record["media"]["path"])
         assert final_path.name == "2024-07-19_01.mp4", final_path
-        assert final_path.parent == output / "2024-07-19_01", final_path
+        assert final_path.parent == output / f"2024-07-19_01 {folder_title}", final_path
         assert record['organization']['programme_date'] == '2024-07-19', record
         assert record['organization']['date_source'] == 'title', record
         assert record['cover']['status'] == 'saved', record
@@ -114,6 +116,11 @@ sys.exit(downloader.download_video('https://www.youtube.com/watch?v=offline001',
         assert cover_probe["streams"][0]["codec_name"] == "mjpeg", cover_probe
         assert records[0].parent == final_path.parent
         assert Path(record["history_path"]).parent == final_path.parent / "sources-history"
+        production = final_path.parent / '中文字幕制作'
+        review = production / '字幕校对'
+        delivery = production / '最终交付'
+        reference = production / '工作稿' / '平台字幕'
+        assert all(path.is_dir() and not list(path.iterdir()) for path in (review, delivery))
         assert not (output / ".yt-dlp-work").exists()
         assert record["download"]["status"] == "completed", record
         assert record["subtitles"]["saved_srt_count"] == 3, record
@@ -129,7 +136,7 @@ sys.exit(downloader.download_video('https://www.youtube.com/watch?v=offline001',
         assert all(not row["source"]["original_audio_language_verified"] for row in saved.values())
         assert saved["en"]["source"]["category"] == "platform_automatic_asr"
         assert "zh-Hans" not in saved
-        assert all(Path(row["path"]).is_file() and Path(row["path"]).parent == final_path.parent for row in saved.values())
+        assert all(Path(row["path"]).is_file() and Path(row["path"]).parent == reference for row in saved.values())
         assert "tracking=remove-me" not in records[0].read_text(encoding='utf-8')
         assert "timedtext" not in records[0].read_text(encoding='utf-8')
         print("PASS explicit programme date beats release/upload dates; real JPEG cover, media-first subtitles and source title")
@@ -137,11 +144,14 @@ sys.exit(downloader.download_video('https://www.youtube.com/watch?v=offline001',
         # Changing an old sidecar must not make it the source for a new run.
         old_thai = Path(saved["th"]["path"])
         old_thai.write_text("人工修改稿，不得覆盖\n", encoding="utf-8")
+        review_file = review / '本期.zh-CN.srt'
+        review_file.write_text('校对稿', encoding='utf-8')
         cover.write_bytes(replacement_cover.read_bytes())
         protected_cover = cover.read_bytes()
         repeated = run()
         again = json.loads(records[0].read_text(encoding='utf-8'))
         new_thai = next(row for row in again["subtitles"]["files"] if row["language"] == "th")
+        assert review_file.read_text(encoding='utf-8') == '校对稿'
         assert old_thai.read_text(encoding='utf-8') == "人工修改稿，不得覆盖\n"
         assert Path(new_thai["path"]) != old_thai
         assert "English despite" in Path(new_thai["path"]).read_text(encoding='utf-8')
@@ -162,9 +172,10 @@ sys.exit(downloader.download_video('https://www.youtube.com/watch?v=offline001',
         print("PASS explicit translated-subtitle opt-in keeps independent sidecars and source evidence")
 
         before = {str(p): (p.stat().st_size, p.stat().st_mtime_ns) for p in output.rglob("*") if p.is_file()}
-        run("yes")
+        preview = run("yes")
         after = {str(p): (p.stat().st_size, p.stat().st_mtime_ns) for p in output.rglob("*") if p.is_file()}
         assert before == after
+        assert f"2024-07-19_序号 {folder_title}" in preview.stdout, preview.stdout
         print("PASS real simulation does not create or modify output files")
 
         info["id"] = "offline002"
@@ -174,26 +185,27 @@ sys.exit(downloader.download_video('https://www.youtube.com/watch?v=offline001',
         no_subs = next(json.loads(p.read_text(encoding='utf-8')) for p in output.rglob("*.sources.json")
                        if json.loads(p.read_text(encoding='utf-8'))["source"]["id"] == "offline002")
         assert Path(no_subs["media"]["path"]).parent != final_path.parent
-        assert Path(no_subs["media"]["path"]).parent.name == "2024-07-19_02", no_subs
+        assert Path(no_subs["media"]["path"]).parent.name == f"2024-07-19_02 {folder_title}", no_subs
         assert no_subs["subtitles"]["status"] == "no_matching_subtitles"
         assert no_subs["subtitles"]["files"] == []
         assert len(no_subs["media"]["tracks"]["subtitle"]) == 0
         print("PASS no-subtitle download stays successful and records an explicit empty result")
 
         programme_title = info['title']
-        info.update(id='offline-release', title='没有明确日期的节目')
+        info.update(id='offline-release', title='A' * 240)
         run()
         release_record = next(json.loads(p.read_text(encoding='utf-8')) for p in output.rglob('*.sources.json')
                               if json.loads(p.read_text(encoding='utf-8'))['source']['id'] == 'offline-release')
-        assert Path(release_record['media']['path']).parent.name == '2024-08-01_01', release_record
+        assert Path(release_record['media']['path']).parent.name == '2024-08-01_01 ' + 'A' * 106, release_record
+        assert release_record['source']['title'] == info['title'], release_record
         info.pop('release_date')
-        info['id'] = 'offline-upload'
+        info.update(id='offline-upload', title='没有明确日期的节目')
         run()
         upload_record = next(json.loads(p.read_text(encoding='utf-8')) for p in output.rglob('*.sources.json')
                              if json.loads(p.read_text(encoding='utf-8'))['source']['id'] == 'offline-upload')
-        assert Path(upload_record['media']['path']).parent.name == '2024-08-02_01', upload_record
+        assert Path(upload_record['media']['path']).parent.name == '2024-08-02_01 没有明确日期的节目', upload_record
         info.update(title=programme_title, release_date='20240801')
-        print('PASS platform release date then upload date fallback; neither uses the download date')
+        print('PASS platform date fallback and truncation retain the full title in source records')
 
         video, audio = base / "video.mp4", base / "audio.m4a"
         for path, selected_stream in ((video, "0:v:0"), (audio, "0:a:0")):

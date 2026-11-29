@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import os
 from pathlib import Path
 import signal
@@ -24,8 +26,11 @@ from app.platform_runtime import ProcessTree
 def main() -> int:
     parser = argparse.ArgumentParser(description="启动本地字幕工作台")
     parser.add_argument("--no-open", action="store_true", help="不自动打开浏览器")
-    parser.add_argument("--port", type=int, default=8765, help="本地端口，默认 8765")
+    parser.add_argument("--port", type=int, help="本地端口，默认 8765，Windows 拒绝绑定时尝试 18765")
     args = parser.parse_args()
+    automatic_port = args.port is None
+    if automatic_port:
+        args.port = 8765
     if not 1024 <= args.port <= 65535:
         parser.error("端口必须在 1024–65535 之间")
     load_dotenv(ROOT / ".env", override=False)
@@ -36,18 +41,36 @@ def main() -> int:
     os.environ["PYTHONUNBUFFERED"] = "1"
     os.environ["PYTHONUTF8"] = "1"
     os.environ["PYTHONIOENCODING"] = "utf-8"
-    os.environ["SUBTITLE_PORT"] = str(args.port)
     os.environ["PYTHONPATH"] = str(ROOT / "backend")
     data_dir = Path(os.environ["SUBTITLE_DATA_DIR"]).expanduser().resolve()
     os.environ["SUBTITLE_DATA_DIR"] = str(data_dir)
     logs_dir = data_dir / "logs"
     logs_dir.mkdir(parents=True, exist_ok=True)
-    try:
-        with socket.socket() as check:
-            check.bind(("127.0.0.1", args.port))
-    except OSError:
-        print(f"端口 {args.port} 已被占用，请关闭旧工作台，或用 --port 指定另一端口。", file=sys.stderr)
-        return 1
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    for port in ([8765, 18765] if automatic_port and os.name == "nt" else [args.port]):
+        try:
+            with socket.socket() as check:
+                check.bind(("127.0.0.1", port))
+            args.port = port
+            break
+        except OSError as error:
+            address = f"http://127.0.0.1:{port}"
+            try:
+                with opener.open(address + "/api/health", timeout=1) as response:
+                    health = json.load(response)
+                instance = hashlib.sha256(os.fsencode(str(data_dir))).hexdigest()
+                if health.get("service") == "subtitle-workbench" and health.get("instance") == instance:
+                    print(f"工作台已在运行：{address}", flush=True)
+                    if not args.no_open:
+                        webbrowser.open(address)
+                    return 0
+            except (OSError, ValueError):
+                pass
+            if automatic_port and port == 8765 and getattr(error, "winerror", None) == 10013:
+                continue
+            print(f"本机无法绑定端口 {port}：{error}。可用 --port 指定另一端口。", file=sys.stderr)
+            return 1
+    os.environ["SUBTITLE_PORT"] = str(args.port)
 
     stopped = False
 
@@ -60,7 +83,6 @@ def main() -> int:
     if hasattr(signal, "SIGBREAK"):
         signal.signal(signal.SIGBREAK, request_stop)
     url = f"http://127.0.0.1:{args.port}"
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     with (logs_dir / "api.log").open("a", buffering=1, encoding="utf-8") as api_log, (logs_dir / "worker.log").open("a", buffering=1, encoding="utf-8") as worker_log:
         processes = None
         try:

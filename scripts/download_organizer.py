@@ -62,7 +62,10 @@ _ADVERTISING = re.compile(
 _CLAUSE_BOUNDARY = re.compile(r'[\r\n。！？；;!?|，,]|\.(?=\s|$)')
 _RANGE_BEFORE = re.compile(r'(?<!\d)\d{1,2}(?:\s+' + _MONTH + r')?\s*[-–—~～/至到]\s*$', re.I)
 _RANGE_AFTER = re.compile(r'^\s*[-–—~～/至到]\s*\d{1,2}(?![\d:])')
-_FOLDER_NAME = re.compile(r'(?:\d{4}-\d{2}-\d{2}|节目日期未知)_\d{2,}$')
+_FOLDER_NAME = re.compile(r'(?P<date>\d{4}-\d{2}-\d{2}|节目日期未知)_(?P<sequence>\d+)(?: .+)?')
+_FOLDER_NAME_MAX_BYTES = 120
+# Also neutralize dollar-sign variable expansion when yt-dlp handles the path.
+_TITLE_TRANSLATION = str.maketrans('/\\:*?"<>|$', '／＼：＊？＂＜＞｜＄')
 
 
 def _normalise_digits(text):
@@ -289,8 +292,20 @@ def _write_reservation(path, document):
     temporary.replace(path / '.download.json')
 
 
+def format_destination_name(date_label, sequence_label, title):
+    prefix = f'{date_label}_{sequence_label}'
+    if not isinstance(title, str):
+        return prefix
+    title = re.sub(r'[\x00-\x1f\x7f]', ' ', title).translate(_TITLE_TRANSLATION)
+    title = ' '.join(title.split())
+    # Leave room for the date and sequence, and cut only at UTF-8 character boundaries.
+    limit = _FOLDER_NAME_MAX_BYTES - len(prefix.encode('utf-8')) - 1
+    title = title.encode('utf-8')[:limit].decode('utf-8', errors='ignore').rstrip(' .')
+    return f'{prefix} {title}' if title else prefix
+
+
 def reserve_destination(root, info, date_info=None):
-    """Reserve root/YYYY-MM-DD_NN (or 节目日期未知_NN), reusing video identity.
+    """Reserve a dated, numbered folder with the original video title.
 
     Existing non-empty or unrecognized folders are never claimed. Reservations
     survive retries, title changes, and later improvements to date metadata.
@@ -306,9 +321,15 @@ def reserve_destination(root, info, date_info=None):
     root = Path(root).expanduser().absolute()
     root.mkdir(parents=True, exist_ok=True)
     with _reservation_lock(root):
-        entries = sorted(root.iterdir())
-        for folder in entries:
-            if folder.is_symlink() or not folder.is_dir() or not _FOLDER_NAME.fullmatch(folder.name):
+        sequence = 1
+        for folder in sorted(root.iterdir()):
+            match = _FOLDER_NAME.fullmatch(folder.name)
+            if not match:
+                continue
+            # Files and folders in both naming formats retain their sequence numbers.
+            if match['date'] == prefix:
+                sequence = max(sequence, int(match['sequence']) + 1)
+            if folder.is_symlink() or not folder.is_dir():
                 continue
             try:
                 saved = json.loads((folder / '.download.json').read_text(encoding='utf-8'))
@@ -316,13 +337,8 @@ def reserve_destination(root, info, date_info=None):
                     return folder
             except (OSError, ValueError, TypeError, AttributeError, UnicodeError):
                 continue
-        # Never fill a lower-numbered gap while later allocations still exist.
-        # Pre-existing files and folders also reserve their numbered names.
-        allocated = [int(match.group(1)) for entry in entries
-                     if (match := re.fullmatch(re.escape(prefix) + r'_(\d+)', entry.name))]
-        sequence = max(allocated, default=0) + 1
         while True:
-            destination = root / f'{prefix}_{sequence:02d}'
+            destination = root / format_destination_name(prefix, f'{sequence:02d}', info.get('title'))
             try:
                 destination.mkdir()
                 break

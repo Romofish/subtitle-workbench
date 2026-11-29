@@ -1,0 +1,16 @@
+.production-review, .station-export form { display: grid; gap: 1rem; }
+.production-review details, .station-export { padding: .8rem 0; border-top: 1px solid #dfe4df; }
+.production-review summary, .station-export summary { font-weight: 650; cursor: pointer; }
+.station-export[open] > form, .production-review details[open] > form { margin-top: .85rem; }
+.production-table { overflow: auto; max-height: 28rem; border: 1px solid #dfe4df; border-radius: .4rem; }
+.production-table table { width: 100%; min-width: 60rem; border-collapse: collapse; font-size: .84rem; line-height: 1.55; }
+.production-table th { position: sticky; top: 0; background: #f1f4f2; text-align: left; white-space: nowrap; }
+.production-table td, .production-table th { vertical-align: top; padding: .55rem; border-bottom: 1px solid #e2e7e2; }
+.production-table td:first-child { white-space: nowrap; }
+.production-table td small { display: block; }
+.production-table td button, .production-review details button { margin: 0 .35rem .35rem 0; }
+.production-review details a { overflow-wrap: anywhere; }
+
+.production-table.compact table { min-width: 40rem; }
+.question-editor { display: grid; gap: .35rem; min-width: 12rem; padding-top: .4rem; }
+.question-editor textarea { width: 100%; }

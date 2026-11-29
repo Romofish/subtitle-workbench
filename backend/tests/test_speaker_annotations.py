@@ -38,9 +38,9 @@ def restore(client, project):
     return client.post('/api/projects/restore', files={'file': ('project.json', json.dumps(project).encode('utf-8'))})
 
 
-def assert_annotations(item, speaker='', overlap=False, unclear=False):
+def assert_annotations(item, speaker='', overlap=False, unclear=False, addressee=''):
     assert {name: item[name] for name in ANNOTATION_DEFAULTS} == {
-        'speaker': speaker, 'overlap': overlap, 'unclear': unclear}
+        **ANNOTATION_DEFAULTS, 'speaker': speaker, 'addressee': addressee, 'overlap': overlap, 'unclear': unclear}
 
 
 def test_annotation_edit_is_versioned_reviewable_and_undoable(client):
@@ -74,6 +74,16 @@ def test_undo_refuses_to_overwrite_a_later_annotation_edit(client):
                            json={'transaction_id': first['result']['transaction_id']})
     assert response.status_code == 409
     assert read_project(project['project_id'])['segments'][0]['speaker'] == 'B'
+
+
+def test_addressee_roundtrip_review_and_validation(client):
+    p = imported(client)
+    assert p['segments'][0]['addressee'] == ''
+    changed = patch(client, p, speaker='Lena', addressee='主持人').json()['project']
+    assert_annotations(changed['segments'][0], 'Lena', addressee='主持人')
+    archived = restore(client, changed).json()
+    assert_annotations(archived['segments'][0], 'Lena', addressee='主持人')
+    assert patch(client, changed, addressee='X\nY').status_code == 422
 
 
 @pytest.mark.parametrize('values', [
@@ -260,3 +270,57 @@ def test_asr_timing_acknowledgement_is_undoable_and_keeps_original_evidence(clie
     item = undone.json()['project']['segments'][0]
     assert item['asr_timing_reviewed'] is False
     assert 'asr_timing_repaired' in item['risk_flags']
+
+
+def batch(client, project, ids=None, **values):
+    rows = [s for s in project['segments'] if not s.get('deleted')]
+    chosen = [s for s in rows if ids is None or s['segment_id'] in ids]
+    return client.post(f'/api/projects/{project["project_id"]}/segments/batch-annotate',
+                       json={'base_revisions': {s['segment_id']: s['revision'] for s in chosen}, **values})
+
+
+def test_batch_speaker_is_one_undoable_transaction(client):
+    project = imported(client)
+    response = batch(client, project, speaker=' Miu ')
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body['result']['applied'] == 2
+    items = body['project']['segments']
+    assert [s['speaker'] for s in items] == ['Miu', 'Miu']
+    assert all(s['review_status'] == 'needs_review' for s in items)
+    assert all(s['revision'] == 2 for s in items)
+    undone = client.post(f'/api/projects/{project["project_id"]}/undo',
+                         json={'transaction_id': body['result']['transaction_id']})
+    assert undone.status_code == 200, undone.text
+    assert [s['speaker'] for s in undone.json()['project']['segments']] == ['', '']
+
+
+def test_batch_only_empty_keeps_existing_names(client):
+    project = patch(client, imported(client), speaker='Lena').json()['project']
+    response = batch(client, project, speaker='Miu', only_empty=True)
+    assert response.status_code == 200, response.text
+    assert response.json()['result']['applied'] == 1
+    assert [s['speaker'] for s in response.json()['project']['segments']] == ['Lena', 'Miu']
+
+
+def test_batch_reviewed_when_user_listened(client):
+    project = imported(client)
+    items = batch(client, project, speaker='Miu', overlap=True, review_status='reviewed').json()['project']['segments']
+    assert all(s['review_status'] == 'reviewed' and s['overlap'] for s in items)
+
+
+def test_batch_rejects_stale_revision_atomically(client):
+    project = imported(client)
+    later = patch(client, project, 1, speaker='Lena').json()['project']
+    response = batch(client, project, speaker='Miu')
+    assert response.status_code == 409
+    saved = read_project(project['project_id'])['segments']
+    assert [s['speaker'] for s in saved] == ['', 'Lena']
+    assert saved[1]['revision'] == later['segments'][1]['revision']
+
+
+def test_batch_noop_and_invalid_names_are_refused(client):
+    project = imported(client)
+    assert batch(client, project, speaker='').status_code == 422
+    assert batch(client, project, speaker='A\nB').status_code == 422
+    assert batch(client, project).status_code == 422

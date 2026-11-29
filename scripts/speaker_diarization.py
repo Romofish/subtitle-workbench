@@ -13,6 +13,7 @@ def main():
     parser.add_argument("wav", type=Path)
     parser.add_argument("--segmentation-model", type=Path, required=True)
     parser.add_argument("--embedding-model", type=Path, required=True)
+    parser.add_argument("--rttm", type=Path, help="Write turn candidates in RTTM format")
     parser.add_argument("--speakers", type=int, default=-1,
                         help="Known speaker count. Omit to estimate the count.")
     parser.add_argument("--offset", type=float, default=0.0,
@@ -58,6 +59,12 @@ def main():
     if len(audio) == 0:
         parser.error("Input WAV has no audio samples")
     turns = diarizer.process(audio).sort_by_start_time()
+    if args.rttm:
+        with args.rttm.open("w", encoding="utf-8") as handle:
+            for turn in turns:
+                handle.write(f"SPEAKER local 1 {turn.start + args.offset:.3f} {turn.end-turn.start:.3f} "
+                             f"<NA> <NA> speaker_{turn.speaker:02d} <NA> <NA>\n")
+        return
     writer = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
     writer.writerow(("start_seconds", "end_seconds", "speaker"))
     for turn in turns:

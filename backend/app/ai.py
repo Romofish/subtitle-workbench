@@ -73,12 +73,19 @@ def request_item(p, sid):
     items = live_segments(p)
     current = segment(p, sid)
     index = next(i for i, s in enumerate(items) if s['segment_id'] == sid)
-    context = [{'segment_id': s['segment_id'], 'source_text': s['source_text'], 'zh_text': s['zh_text'],
+    def roles(s):
+        result = {}
+        if s.get('speaker') and s.get('review_status') == 'reviewed':
+            result['speaker'] = s['speaker']
+        if s.get('addressee'):
+            result['addressee'] = s['addressee']
+        return result
+    context = [{'segment_id': s['segment_id'], 'source_text': s['source_text'], 'zh_text': s['zh_text'], **roles(s),
                 'source_revision': s['source_revision']} for s in items[max(0, index-2):index+3] if s['segment_id'] != sid]
-    basis = {'source_text': current['source_text'], 'zh_text': current['zh_text'],
+    basis = {'source_text': current['source_text'], 'zh_text': current['zh_text'], **roles(current),
              'context': context, 'glossary': p.get('glossary', []), 'glossary_version': p.get('glossary_version', 0)}
     return {'segment_id': sid, 'base_revision': current['revision'], 'source_revision': current['source_revision'],
-            'source_text': current['source_text'], 'zh_text': current['zh_text'], 'context': context,
+            'source_text': current['source_text'], 'zh_text': current['zh_text'], 'context': context, **roles(current),
             'fingerprint': digest(basis)}
 
 

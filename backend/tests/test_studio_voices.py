@@ -1,0 +1,136 @@
+import io
+import json
+from pathlib import Path
+import sys
+import wave
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+import pytest
+
+from app import studio_voices as voices
+from app.store import create_project, read_project
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+import evaluate_voice_holdout as holdout
+
+
+def project(pid, media_sha, **changes):
+    cue = dict(segment_id="cue", revision=1, start_ms=0, end_ms=3000, speaker="Lumi",
+               review_status="reviewed", overlap=False, unclear=False) | changes
+    return create_project(dict(project_id=pid, name=pid, updated_at="now",
+        media=dict(filename="节目.mp4", sha256=media_sha, selected_audio_track=1), segments=[cue]))
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("SUBTITLE_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(voices, "current_model", lambda: "model-v1")
+    monkeypatch.setattr(voices, "sample_and_vector", lambda *args: (b"\x01\x00"*48000, [0.6,0.8]))
+    app = FastAPI()
+    app.include_router(voices.router)
+    return TestClient(app)
+
+
+def endpoint(pid, action):
+    return f"/api/studio/projects/{pid}/segments/cue/voice-{action}"
+
+
+def test_library_and_suggestion_keep_documents_and_actual_voice_separate(client):
+    original = project("a", "video-1")
+    project("duplicate-media", "video-1")
+    new = project("b", "video-2", speaker="", review_status="unreviewed")
+    body = dict(revision=1, performer="Miu", confirmed_clean_single=True)
+    result = client.post(endpoint("a","sample"), json=body)
+    assert result.status_code == 200
+    sid = result.json()["id"]
+    assert client.post(endpoint("a","sample"), json=body).json()["id"] == sid
+    assert client.post(endpoint("a","sample"), json=body | {"performer":"Lena"}).status_code == 409
+    rows = client.get("/api/studio/voice-samples").json()
+    assert [(r["performer"],r["cue_speaker"]) for r in rows] == [("Miu","Lumi")]
+    assert "pcm" not in rows[0] and "vector" not in rows[0]
+    assert client.post(endpoint("duplicate-media","match"),json={"revision":1}).json()["candidate"] is None
+    match = client.post(endpoint("b","match"),json={"revision":1}).json()
+    assert match["candidate"] == "Miu" and match["sample_id"] == sid
+    media = client.get(f"/api/studio/voice-samples/{sid}/audio")
+    with wave.open(io.BytesIO(media.content)) as wav:
+        assert (wav.getframerate(),wav.getnframes()) == (16000,48000)
+    assert read_project("a") == original and read_project("b") == new
+    assert client.delete(f"/api/studio/voice-samples/{sid}").status_code == 204
+    assert client.get(f"/api/studio/voice-samples/{sid}/audio").status_code == 404
+    assert client.post(endpoint("b","match"),json={"revision":1}).json()["candidate"] is None
+
+
+@pytest.mark.parametrize("changes,body_changes", [
+    ({"overlap":True},{}), ({"unclear":True},{}), ({"review_status":"needs_review"},{}),
+    ({"speaker":"未确认"},{}), ({"end_ms":1200},{}), ({"voice_evidence":{"stem":"A"}},{}),
+    ({"voice_evidence":{"candidates":["speaker_1","speaker_2"]}},{}),
+    ({},{"performer":"speaker_01"}), ({},{"performer":"画外工作人员"}), ({},{"performer":"Lumi"}),
+    ({},{"confirmed_clean_single":False}),
+])
+def test_register_requires_a_reviewed_clear_person(client,changes,body_changes):
+    project("a", "video-1", **changes)
+    body = dict(revision=1, performer="Lena", confirmed_clean_single=True) | body_changes
+    assert client.post(endpoint("a","sample"),json=body).status_code == 422
+    assert not client.get("/api/studio/voice-samples").json()
+
+
+def test_ambiguous_or_unknown_sounds_remain_unconfirmed():
+    def voice(name, vector):
+        return {"performer":name, "id":name, "vector":json.dumps(vector)}
+    lena = voice("Lena",[1,0])
+    assert voices.match([0,1],[lena])["candidate"] is None
+    assert voices.match([1,0],[lena,voice("Ann",[.98,.198997])])["candidate"] is None
+
+
+def test_holdout_requires_whole_unseen_recording_and_explicit_labels(client):
+    project("a", "video-1")
+    unseen = project("b", "video-2")
+    gold = holdout.make_template(unseen)
+    with pytest.raises(ValueError,match="人工核实"):
+        holdout.run(unseen,gold)
+    gold["confirmed_held_out"] = True
+    report = holdout.run(unseen,gold)
+    assert report["labeled"] == 0 and report["metrics"]["coverage"] == holdout.rate(0,0)
+    with pytest.raises(ValueError,match="整片话轮"):
+        holdout.run(unseen,gold | {"rows":[]})
+    gold["rows"][0]["performer"] = "Miu"
+    assert holdout.run(unseen,gold)["status"] == "尚无同模型登记样本"
+    client.post(endpoint("b","sample"), json=dict(revision=1, performer="Miu", confirmed_clean_single=True)).raise_for_status()
+    with pytest.raises(ValueError,match="参与了声音样本登记"):
+        holdout.run(unseen,gold)
+
+
+def test_holdout_distinguishes_abstentions_from_wrong_suggestions():
+    pairs = [("Miu", "Miu"), ("Ann", "Miu"), ("Lena", None), (None, None)]
+    results = [dict(performer=name,candidate=guess) for name,guess in pairs]
+    assert holdout.metrics(results, {"miu","lena"}) == dict(
+        coverage=holdout.rate(2,4),correct_among_suggested=holdout.rate(1,2),
+        false_accept_among_strangers=holdout.rate(1,2))
+
+
+def test_same_media_excludes_overlapping_reference_and_batch_is_reversible(client):
+    from app.main import Undo, undo
+    project("ref","same")
+    client.post(endpoint("ref","sample"),json=dict(revision=1,performer="Miu",confirmed_clean_single=True)).raise_for_status()
+    project("overlaps","same", start_ms=2500,end_ms=4900)
+    assert client.post(endpoint("overlaps","match"),json={"revision":1,"include_same_media":True}).json()["candidate"] is None
+    def row(sid,start,speaker="",status="unreviewed"):
+        return dict(segment_id=sid, revision=1,source_revision=1, start_ms=start,end_ms=start+2500,
+            speaker=speaker,source_text="สวัสดี",zh_text="", review_status=status, voice_evidence={"candidates":["speaker_00"]})
+    source=create_project(dict(project_id="batch",name="batch",document_revision=1,updated_at="now",candidates=[],revisions=[],
+        media=dict(sha256="same",selected_audio_track=1,duration_ms=30000),
+        segments=[row("early",0,"Miu","reviewed"),row("later",4000),row("existing",8000,"工作人员"),row("saved",12000,"Lena","reviewed")]))
+    path="/api/studio/projects/batch/"
+    assert client.post(path+"voice-match-clusters",json={}).json()["clusters"][0]["candidate"] is None
+    review=client.post(path+"voice-match-clusters",json={"include_same_media":True}).json()
+    c=review["clusters"][0]
+    assert c["candidate"]=="Miu" and c["unassigned_cues"]==1 and "early" not in c["representative_cue_ids"]
+    body={"cluster_id":c["cluster_id"],"base_document_revision":review["document_revision"],"speaker":"Miu"}
+    applied=client.post(path+"apply-cluster-speaker",json=body).json()
+    assert applied["result"]["applied"]==1
+    assert client.post(path+"apply-cluster-speaker",json=body).status_code==409
+    result=applied["project"]["segments"]
+    assert [(r["speaker"],r["review_status"]) for r in result]==[("Miu","reviewed"),("Miu","needs_review"),("工作人员","unreviewed"),("Lena","reviewed")]
+    restored=undo("batch",Undo(transaction_id=applied["result"]["transaction_id"]))["project"]
+    assert [r["speaker"] for r in restored["segments"]]==[r["speaker"] for r in source["segments"]]

@@ -1,0 +1,47 @@
+.cue-references > details {
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.cue-references summary,
+.cue-references p {
+  overflow-wrap: anywhere;
+}
+
+.cue-references p {
+  margin: 6px 0;
+  line-height: 1.5;
+}
+
+.reference-reading {
+  margin: 6px 0;
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid var(--border);
+}
+
+.reference-reading p {
+  margin: 2px 0;
+  white-space: pre-wrap;
+}
+
+.official-reference-form,
+.official-reference-form label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.official-reference-form {
+  gap: 8px;
+  margin-block: 8px;
+}
+
+.official-reference-form textarea {
+  width: 100%;
+  min-height: 3em;
+  resize: vertical;
+}
+
+.official-reference-form button {
+  justify-self: start;
+}

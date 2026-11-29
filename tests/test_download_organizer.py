@@ -144,9 +144,9 @@ class ReservationTests(unittest.TestCase):
 
     def test_order_same_day_and_metadata_preserve_original_identity(self):
         first = organizer.reserve_destination(self.root, self.info('one'))
-        second = organizer.reserve_destination(self.root, self.info('two'))
-        self.assertEqual(first.name, '2026-11-26_01')
-        self.assertEqual(second.name, '2026-11-26_02')
+        second = organizer.reserve_destination(self.root, self.info('two', 'รายการ 2026-11-26'))
+        self.assertEqual(first.name, '2026-11-26_01 Episode 2026-11-26')
+        self.assertEqual(second.name, '2026-11-26_02 รายการ 2026-11-26')
         saved = json.loads((first / '.download.json').read_text(encoding='utf-8'))
         self.assertEqual(saved['title'], 'Episode 2026-11-26')
         self.assertEqual(saved['extractor_key'], 'Youtube')
@@ -160,7 +160,7 @@ class ReservationTests(unittest.TestCase):
         marker = (first / '.download.json').read_bytes()
         second = organizer.reserve_destination(self.root, self.info(title='Updated 2026-11-26'))
         self.assertEqual(second, first)
-        self.assertEqual(first.name, '节目日期未知_01')
+        self.assertEqual(first.name, '节目日期未知_01 No date')
         self.assertEqual(media.read_bytes(), b'keep downloaded bytes')
         self.assertEqual((first / '.download.json').read_bytes(), marker)
 
@@ -174,12 +174,34 @@ class ReservationTests(unittest.TestCase):
         existing.mkdir()
         (existing / '.download.json').write_text('user file / invalid json', encoding='utf-8')
         destination = organizer.reserve_destination(self.root, self.info())
-        self.assertEqual(destination.name, '2026-11-26_02')
+        self.assertEqual(destination.name, '2026-11-26_02 Episode 2026-11-26')
         self.assertEqual((existing / '.download.json').read_text(encoding='utf-8'), 'user file / invalid json')
 
     def test_sequence_does_not_reuse_gaps_before_later_allocations(self):
-        (self.root / '2026-11-26_03').mkdir()
-        self.assertEqual(organizer.reserve_destination(self.root, self.info()).name, '2026-11-26_04')
+        (self.root / '2026-11-26_03 Previous episode').mkdir()
+        self.assertEqual(organizer.reserve_destination(self.root, self.info()).name,
+                         '2026-11-26_04 Episode 2026-11-26')
+
+    def test_legacy_date_only_folder_is_reused(self):
+        existing = self.root / '2026-11-26_01'
+        existing.mkdir()
+        marker = existing / '.download.json'
+        original = json.dumps({**self.info(), 'basename': existing.name, 'schema_version': 1})
+        marker.write_text(original, encoding='utf-8')
+        self.assertEqual(organizer.reserve_destination(self.root, self.info(title='New title')), existing)
+        self.assertEqual(marker.read_text(encoding='utf-8'), original)
+
+    def test_title_is_safe_and_shortened_without_losing_original_metadata(self):
+        title = 'รายการ | 100%\n你:好/🙂' + 'ไทย🙂' * 40
+        folder = organizer.reserve_destination(self.root, {**self.info(title=title), 'upload_date': '20261126'})
+        self.assertTrue(folder.name.startswith('2026-11-26_01 รายการ ｜ 100% 你：好／🙂'))
+        self.assertLessEqual(len(folder.name.encode('utf-8')), 120)
+        self.assertNotIn('\ufffd', folder.name)
+        self.assertEqual(json.loads((folder / '.download.json').read_text(encoding='utf-8'))['title'], title)
+
+    def test_missing_title_uses_only_date_and_sequence(self):
+        folder = organizer.reserve_destination(self.root, self.info(title=None))
+        self.assertEqual(folder.name, '节目日期未知_01')
 
     def test_missing_identity_and_unsafe_dates_fail_without_reserving(self):
         with self.assertRaises(ValueError):
@@ -196,7 +218,7 @@ class ReservationTests(unittest.TestCase):
         self.assertEqual(len(set(paths[:4])), 1)
         self.assertEqual(len(set(paths)), 5)
         self.assertEqual(sorted(Path(item).name for item in set(paths)),
-                         [f'2026-11-26_{number:02d}' for number in range(1, 6)])
+                         [f'2026-11-26_{number:02d} Episode 2026-11-26' for number in range(1, 6)])
 
     def test_process_exit_releases_lock_without_deleting_lock_file(self):
         script = (
@@ -207,7 +229,8 @@ class ReservationTests(unittest.TestCase):
             'lock.__enter__(); os._exit(0)')
         subprocess.run([sys.executable, '-c', script], check=True, timeout=10)
         self.assertTrue((self.root / '.download-organizer.lock').exists())
-        self.assertEqual(organizer.reserve_destination(self.root, self.info()).name, '2026-11-26_01')
+        self.assertEqual(organizer.reserve_destination(self.root, self.info()).name,
+                         '2026-11-26_01 Episode 2026-11-26')
 
 
 class FilePublicationTests(unittest.TestCase):

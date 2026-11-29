@@ -203,6 +203,11 @@ def _run_module():
     sys.stdin = open(os.devnull, encoding="utf-8")
     module = sys.argv[2]
     sys.argv = [module, *sys.argv[3:]]
+    if module == "uvicorn" and sys.platform == "win32":
+        import asyncio
+
+        # An aborted loopback connection can stop the Windows IOCP listener.
+        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
     runpy.run_module(module, run_name="__main__", alter_sys=True)
 
 

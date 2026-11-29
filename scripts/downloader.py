@@ -21,7 +21,13 @@ import tempfile
 import uuid
 from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 
-from download_organizer import choose_programme_date, publish_file_if_absent, reserve_destination
+from download_organizer import choose_programme_date, format_destination_name, publish_file_if_absent, reserve_destination
+
+PRODUCTION_DIRECTORY = '中文字幕制作'
+REVIEW_DIRECTORY = '字幕校对'
+DELIVERY_DIRECTORY = '最终交付'
+WORK_DIRECTORY = '工作稿'
+PLATFORM_SUBTITLE_DIRECTORY = '平台字幕'
 
 
 def downloads_directory():
@@ -109,11 +115,11 @@ def show_settings(settings, tools):
     print(f"yt-dlp：{tools.ytdlp[0]}\n版本：{tools.version}")
     print(f"ffmpeg：{shutil.which('ffmpeg')}")
     print("代理：已显式指定。" if settings.proxy else "代理：未显式指定，使用环境与 yt-dlp 默认配置。")
-    print(f"保存到：{settings.output}/节目日期_序号/（同日按首次下载顺序编号）")
+    print(f"保存到：{settings.output}/节目日期_序号 原始节目名/（同日按首次下载顺序编号）")
     print("日期：节目明确播出日期 → 平台首播/发布日期 → 节目日期未知；不使用下载日期。")
     print("封面：独立保存 cover.jpg，已有封面保留。")
     print(f"字幕语言：{settings.languages}；字幕下载：{settings.subtitles}；允许自动翻译：{settings.allow_translated}")
-    print("字幕交付：独立 SRT；本次不新增内嵌轨。媒体、字幕与封面分别报告。")
+    print(f"平台 SRT：{PRODUCTION_DIRECTORY}/{WORK_DIRECTORY}/{PLATFORM_SUBTITLE_DIRECTORY}/；媒体、字幕与封面分别报告。")
 
 
 def remove_empty_work_directories(path):
@@ -130,7 +136,7 @@ def remove_empty_work_directories(path):
         pass
 
 
-def download_video(url, with_subs=None, simulate=False, *, settings=None, tools=None):
+def download_video(url, with_subs=None, simulate=False, *, settings=None, tools=None, info=None, private_source=False):
     settings = settings or DownloadSettings.from_environment()
     tools = tools or check_dependencies()
     if tools is None:
@@ -147,16 +153,19 @@ def download_video(url, with_subs=None, simulate=False, *, settings=None, tools=
         args += ["--extractor-args", "youtube:skip=translated_subs"]
     if settings.proxy:
         args += ["--proxy", settings.proxy]
-    print("[解析] 正在读取节目日期和可用格式……", flush=True)
-    extracted = subprocess.run([*tools.ytdlp, *tools.js_args, *args,
-                                "--simulate", "--dump-single-json", "--", url],
-                               capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if extracted.stderr:
-        print(extracted.stderr, end="", file=sys.stderr, flush=True)
-    if extracted.returncode:
-        return extracted.returncode
+    if private_source:
+        args = ["--ignore-config", "--abort-on-unavailable-fragments", "--no-progress", *args]
     try:
-        info = json.loads(extracted.stdout)
+        if info is None:
+            print("[解析] 正在读取节目日期和可用格式……", flush=True)
+            extracted = subprocess.run([*tools.ytdlp, *tools.js_args, *args,
+                                        "--simulate", "--dump-single-json", "--", url],
+                                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+            if extracted.stderr and not private_source:
+                print(extracted.stderr, end="", file=sys.stderr, flush=True)
+            if extracted.returncode:
+                return extracted.returncode
+            info = json.loads(extracted.stdout)
         if not isinstance(info, dict) or not info.get('id') or info.get('_type') in ('playlist', 'multi_video'):
             raise ValueError('Expected one video')
     except (ValueError, TypeError):
@@ -169,8 +178,9 @@ def download_video(url, with_subs=None, simulate=False, *, settings=None, tools=
                     'unknown': '未找到可靠日期'}
     if simulate:
         # Preview must not reserve a sequence number or create output artifacts.
+        preview_name = format_destination_name(date_label, '序号', info.get('title'))
         print(f"[日期预览] {date_label}；依据：{date_sources[date_info['source']]}")
-        print(f"[目录预览] {settings.output / (date_label + '_序号')}（序号在实际下载时分配）")
+        print(f"[目录预览] {settings.output / preview_name}（序号在实际下载时分配）")
         print('[诊断完成] 未下载媒体、字幕或封面。')
         return 0
     destination = reserve_destination(settings.output, info, date_info)
@@ -191,11 +201,14 @@ def download_video(url, with_subs=None, simulate=False, *, settings=None, tools=
         source = metadata / 'source.info.json'
         source.write_text(json.dumps(loaded, ensure_ascii=False), encoding='utf-8')
         (metadata / 'organization.json').write_text(json.dumps(organization, ensure_ascii=False), encoding='utf-8')
-        template = (destination.name + '/'+ destination.name + '.%(ext)s')
+        # Keep the short date-and-sequence media basename even in titled folders.
+        media_stem = destination.name.partition(' ')[0]
+        template_directory = destination.name.replace('%', '%%')
+        template = f'{template_directory}/{media_stem}.%(ext)s'
         # Supply fallback identity/path evidence even if media fails before video:.
         selected = {key: info.get(key) for key in ('id', 'title', 'webpage_url', 'extractor_key', 'language',
                                                  'subtitles', 'automatic_captions')}
-        selected['_filename'] = str(destination / (destination.name + '.' + str(info.get('ext') or settings.container)))
+        selected['_filename'] = str(destination / (media_stem + '.' + str(info.get('ext') or settings.container)))
         (metadata / 'selected.jsonl').write_text(json.dumps(selected, ensure_ascii=False)+'\n', encoding='utf-8')
         args += ["-P", "home:" + str(settings.output), "-o", template,
                  "-P", "temp:" + str(media_temp),
@@ -210,21 +223,33 @@ def download_video(url, with_subs=None, simulate=False, *, settings=None, tools=
             # separately and restored only if no video-stage snapshot is produced.
             fallback = (metadata / 'selected.jsonl').read_text(encoding='utf-8')
             (metadata / 'selected.jsonl').unlink()
-            status = subprocess.run([*tools.ytdlp, *tools.js_args, *args,
-                                     "--load-info-json", str(source)]).returncode
+            media = subprocess.run([*tools.ytdlp, *tools.js_args, *args,
+                                    "--load-info-json", str(source)],
+                                   capture_output=private_source)
+            status = media.returncode
+            if status and private_source:
+                print_private_download_error(media.stderr.decode('utf-8', errors='replace'))
             if not (metadata / 'selected.jsonl').is_file():
                 (metadata / 'selected.jsonl').write_text(fallback, encoding='utf-8')
             final = metadata / "after_move.jsonl"
             media_completed = status == 0 and final.is_file() and bool(final.stat().st_size)
             if media_completed:
                 download_cover_phase(metadata, info, destination, settings.proxy, tools=tools)
+                production = destination / PRODUCTION_DIRECTORY
+                try:
+                    for name in (REVIEW_DIRECTORY, DELIVERY_DIRECTORY, WORK_DIRECTORY):
+                        (production / name).mkdir(parents=True, exist_ok=True)
+                    print(f'[字幕制作] {production}（校对、交付、工作稿）', flush=True)
+                except OSError as error:
+                    print(f'[字幕制作] 无法建齐制作目录：{error}。媒体下载结果仍会记录。', file=sys.stderr)
             else:
                 (metadata / 'cover-results.json').write_text(json.dumps({'status': 'not_attempted_media_failed', 'path': None}), encoding='utf-8')
             if with_subs == "yes":
                 if media_completed:
                     download_subtitle_phase(str(metadata), str(settings.output), settings.languages,
                                             settings.allow_translated, run_id, settings.proxy,
-                                            ytdlp_command=tools.ytdlp)
+                                            ytdlp_command=[*tools.ytdlp, '--ignore-config'] if private_source else tools.ytdlp,
+                                            private_source=private_source)
                 else:
                     (metadata / "subtitle-results.json").write_text(json.dumps({
                         "status": "not_attempted_media_failed", "exit_code": None, "rate_limited": False,
@@ -571,7 +596,17 @@ def write_source_manifest(scratch, input_url, with_subs, patterns, exit_code, yt
         return 1
 
 
-def download_subtitle_phase(scratch, output, patterns, allow_translated, run_id, proxy, *, ytdlp_command=None):
+def print_private_download_error(stderr):
+    """Report the failure class without exposing signed URLs in tool diagnostics."""
+    status = re.search(r'(?i)HTTP(?:\s+Error)?\s+(\d{3})\b', stderr)
+    detail = f'HTTP {status[1]}' if status else '请检查流是否可用、播放授权是否已过期'
+    if 'DRM' in stderr:
+        detail = '提取器报告 DRM'
+    print(f'[下载失败] {detail}。', file=sys.stderr, flush=True)
+
+
+def download_subtitle_phase(scratch, output, patterns, allow_translated, run_id, proxy, *,
+                            ytdlp_command=None, private_source=False):
     ytdlp_command = ytdlp_command or ["yt-dlp"]
     root, destination = Path(scratch), Path(output).expanduser().absolute()
     results = {'status': 'completed', 'exit_code': 0, 'rate_limited': False,
@@ -612,7 +647,7 @@ def download_subtitle_phase(scratch, output, patterns, allow_translated, run_id,
             raise ValueError('Media completion does not match subtitle source')
         # Follow yt-dlp's actual sanitized directory, never reconstruct it from title.
         media_path.relative_to(destination)
-        destination = media_path.parent
+        destination = media_path.parent / PRODUCTION_DIRECTORY / WORK_DIRECTORY / PLATFORM_SUBTITLE_DIRECTORY
         available, excluded = {}, []
         normal = info.get('subtitles') or {}
         automatic = info.get('automatic_captions') or {}
@@ -657,6 +692,8 @@ def download_subtitle_phase(scratch, output, patterns, allow_translated, run_id,
         (root / 'subtitle-plan.json').write_text(json.dumps(plan, ensure_ascii=False), encoding='utf-8')
         if not selected:
             results['status'] = 'no_matching_subtitles'
+        else:
+            destination.mkdir(parents=True, exist_ok=True)
         print('[字幕阶段] 已完成媒体；将独立请求 {} 条字幕，逐轨转换为 SRT。'.format(len(selected)), flush=True)
         for index, item in enumerate(selected):
             language = item['language']
@@ -695,9 +732,11 @@ def download_subtitle_phase(scratch, output, patterns, allow_translated, run_id,
             results['attempted_count'] += 1
             print('[字幕请求] ' + language, flush=True)
             response = subprocess.run(args, capture_output=True, text=True, encoding='utf-8', errors='replace')
-            if response.stdout:
+            if response.stdout and not private_source:
                 print(response.stdout, end='', flush=True)
-            if response.stderr:
+            if response.returncode and private_source:
+                print_private_download_error(response.stderr)
+            elif response.stderr and not private_source:
                 print(response.stderr, end='', file=sys.stderr, flush=True)
             result['yt_dlp_exit_code'] = response.returncode
             final_info = one_snapshot(after) if after.is_file() else {}

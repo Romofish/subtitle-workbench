@@ -5,7 +5,7 @@ import time
 
 from .store import data_dir, list_projects, read_project, mutate_project, now
 from .ai import run_batch, configuration
-from . import asr
+from . import asr, studio, studio_drafts
 from .platform_runtime import WorkerAlreadyRunning, worker_lock
 
 stopping = False
@@ -17,7 +17,7 @@ def stop(*_):
 
 
 def project_ids():
-    rows = list_projects()
+    rows = list_projects(include_removed=True)
     if isinstance(rows, dict):
         rows = rows['projects']
     return [p['project_id'] for p in rows]
@@ -58,9 +58,15 @@ def run(once=False):
         signal.signal(signal.SIGBREAK, stop)
     recover()
     asr.recover()
+    studio.recover_downloads()
+    studio_drafts.recover()
     print('字幕 worker 已启动；本地转写无需 AI 密钥，翻译任务按配置执行。', flush=True)
     while not stopping:
-        worked = asr.run_one(lambda: stopping)
+        worked = studio.run_download()
+        if not stopping:
+            worked = asr.run_one(lambda: stopping) or worked
+        if not stopping:
+            worked = studio_drafts.run_one(lambda: stopping) or worked
         if configuration()['ready']:
             for pid in project_ids():
                 for job in read_project(pid).get('jobs', []):

@@ -1,4 +1,6 @@
 [Script Info]
+; Lena = 偏紫 (&H00FFC7E7), Miu = 金棕 (&H009DE0FF), Lumi = 可爱色 (&H00C8FFD8), Staff/Offscreen = 白色 (&H00FFFFFF).
+; Dialogue uses 60 at 1080p with a bottom margin of 62 (wrap to 2 lines or shrink font slightly if too long). For no box, set BorderStyle=1 and Shadow=0.
 ScriptType: v4.00+
 PlayResX: 1920
 PlayResY: 1080
@@ -8,13 +10,14 @@ YCbCr Matrix: TV.709
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Lena,Microsoft YaHei,46,&H00FFC7E7,&H00FFC7E7,&H00000000,&H30141414,0,0,0,0,100,100,0,0,4,1.8,7,2,120,120,126,1
-Style: Miu,Microsoft YaHei,46,&H009DE0FF,&H009DE0FF,&H00000000,&H30141414,0,0,0,0,100,100,0,0,4,1.8,7,2,120,120,126,1
-Style: Ann,Microsoft YaHei,46,&H00FFECC9,&H00FFECC9,&H00000000,&H30141414,0,0,0,0,100,100,0,0,4,1.8,7,2,120,120,126,1
-Style: Unconfirmed,Microsoft YaHei,46,&H00FFFFFF,&H00FFFFFF,&H00000000,&H30141414,0,0,0,0,100,100,0,0,4,1.8,7,2,120,120,126,1
-Style: Offscreen,Microsoft YaHei,46,&H00FFFFFF,&H00FFFFFF,&H00000000,&H30141414,0,0,0,0,100,100,0,0,4,1.8,7,2,120,120,126,1
-Style: TranslatorNote,Microsoft YaHei,40,&H00FFFFFF,&H00FFFFFF,&H00000000,&H30141414,0,0,0,0,100,100,0,0,4,1.8,7,8,120,120,92,1
-Style: OnScreenText,Microsoft YaHei,46,&H00FFFFFF,&H00FFFFFF,&H00000000,&H30141414,0,0,0,0,100,100,0,0,4,1.8,7,5,120,120,0,1
+Style: Default,Microsoft YaHei,60,&H00FFFFFF,&H00FFFFFF,&H00000000,&HA0141414,0,0,0,0,100,100,0,0,4,2.8,7,2,120,120,62,1
+Style: Lena,Microsoft YaHei,60,&H00FFC7E7,&H00FFC7E7,&H00000000,&HA0141414,0,0,0,0,100,100,0,0,4,2.8,7,2,120,120,62,1
+Style: Miu,Microsoft YaHei,60,&H009DE0FF,&H009DE0FF,&H00000000,&HA0141414,0,0,0,0,100,100,0,0,4,2.8,7,2,120,120,62,1
+Style: Lumi,Microsoft YaHei,60,&H00C8FFD8,&H00C8FFD8,&H00000000,&HA0141414,0,0,0,0,100,100,0,0,4,2.8,7,2,120,120,62,1
+Style: Unconfirmed,Microsoft YaHei,60,&H00FFFFFF,&H00FFFFFF,&H00000000,&HA0141414,0,0,0,0,100,100,0,0,4,2.8,7,2,120,120,62,1
+Style: Offscreen,Microsoft YaHei,60,&H00FFFFFF,&H00FFFFFF,&H00000000,&HA0141414,0,0,0,0,100,100,0,0,4,2.8,7,2,120,120,62,1
+Style: TranslatorNote,Microsoft YaHei,40,&H00FFFFFF,&H00FFFFFF,&H00000000,&HA0141414,0,0,0,0,100,100,0,0,4,1.8,7,8,120,120,82,1
+Style: OnScreenText,Microsoft YaHei,58,&H00FFF0FB,&H00FFF0FB,&H00321C4F,&H28000000,-1,0,0,0,100,100,1,0,1,3.5,3,8,120,120,48,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text

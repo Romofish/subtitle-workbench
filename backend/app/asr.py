@@ -14,7 +14,7 @@ from typing import Callable
 
 from fastapi import HTTPException
 
-from . import media as media_utils
+from . import media as media_utils, studio_audio
 from .store import connect, data_dir, now, uid
 from .subtitles import TIMING, parse_subtitles, refresh_risks, time_ms, timestamp
 from .asr_quality import QUALITY_RULE_VERSION, asr_quality_warnings
@@ -79,11 +79,13 @@ def list_tasks() -> list[dict]:
 
 
 def enqueue(path: Path, digest: str, filename: str, name: str, language: str,
-            audio_track: int | None, task_id: str) -> dict:
+            audio_track: int | None, task_id: str, studio: dict | None = None) -> dict:
     task = {'task_id': task_id, 'status': 'queued', 'stage': '排队等待', 'progress': 0,
             'filename': filename, 'name': name.strip() or Path(filename).stem, 'language': language,
             'audio_track': audio_track, 'created_at': now(), 'updated_at': now(), 'error': None,
             'project_id': None, '_path': str(path), '_sha256': digest}
+    if studio is not None:
+        task["studio"] = studio
     with closing(_connect()) as conn:
         conn.execute('INSERT INTO asr_tasks VALUES (?,?,?,?)',
                      (task_id, task['created_at'], task['status'], json.dumps(task, ensure_ascii=False)))
@@ -241,7 +243,8 @@ def parse_engine_subtitles(raw: bytes, duration_ms: int | None) -> tuple[list[di
 
 def preserve_diagnostics(task_id: str, directory: Path) -> Path | None:
     """Keep bounded engine evidence on failure, without keeping uploaded media/WAV."""
-    files = [directory / name for name in ('transcription.srt', 'transcription.json', 'asr.log', 'ffmpeg.log')]
+    files = [directory / name for name in ('transcription.srt', 'transcription.json', 'asr.log', 'ffmpeg.log',
+                                          'diarization.log', 'separation.log', 'vocals.log', 'vocals-encode.log')]
     if not any(path.is_file() for path in files):
         return None
     destination = data_dir() / 'asr-diagnostics' / task_id
@@ -264,7 +267,10 @@ def _finish(task: dict, media: dict, segments: list[dict], raw: bytes, result_js
     try:
         # Hard-link the immutable uploaded media on the same data volume; no second large copy.
         target = directory / Path(task['_path']).name
-        os.link(task['_path'], target)
+        try:
+            os.link(task['_path'], target)
+        except OSError:
+            shutil.copyfile(task['_path'], target)
         (directory / 'original-subtitle').write_bytes(raw)
         shutil.copyfile(data_dir() / 'transcriptions' / task_id / 'transcription.json',
                         directory / 'asr-result.json')
@@ -282,8 +288,19 @@ def _finish(task: dict, media: dict, segments: list[dict], raw: bytes, result_js
                                         'text_preserved': True, 'speaker_diarization': False,
                                         'overlap_separation': False, 'human_listening_required': True}
         provenance['timing_repairs'] = config.get('timing_repairs', [])
-        manifest = Path(config.get('manifest_path', ROOT / 'tools' / 'asr' / 'manifest.json'))
-        if manifest.is_file():
+        studio = task.get('studio')
+        if studio:
+            provenance['studio'] = studio
+            work = data_dir() / 'transcriptions' / task_id
+            shutil.copyfile(work / 'turns.rttm', directory / 'turns.rttm')
+            if (work / 'vocals.flac').is_file():
+                (work / 'vocals.flac').rename(directory / 'vocals.flac')
+            if (work / 'voices').exists():
+                (work / 'voices').rename(directory / 'voices')
+            provenance['quality_review'].update(speaker_diarization=studio['diarizer'] != 'manual',
+                                                overlap_separation=(directory / 'voices').exists())
+        manifest = Path(config.get('manifest_path') or '.')
+        if not studio and manifest.is_file():
             try:
                 installed = json.loads(manifest.read_text(encoding='utf-8'))
                 provenance['installation'] = installed
@@ -296,11 +313,18 @@ def _finish(task: dict, media: dict, segments: list[dict], raw: bytes, result_js
                    'target_language': 'zh-Hans', 'language': language, 'glossary_version': 0,
                    'glossary': [], 'media': media,
                    'track': {'track_id': uid(), 'language': language, 'source_type': 'local_asr',
-                             'source_note': '本地 Whisper 自动识别底稿，尚未人工核验；不自动区分说话人或分离重叠人声，混说、重复、专名与同步需复核。',
+                             'source_note': ('本地泰语听写。声音编号、分轨和原文均待听校。' if studio else
+                                             '本地 Whisper 自动识别底稿，尚未人工核验；不自动区分说话人或分离重叠人声，混说、重复、专名与同步需复核。'),
                              'filename': 'transcription.srt', 'sha256': hashlib.sha256(raw).hexdigest(),
                              'media_id': media['media_id'], 'confidence': 'machine_unverified', 'asr': provenance},
                    'segments': segments, 'candidates': [], 'jobs': [], 'revisions': [],
                    'reference_tracks': [], 'exports': []}
+        if studio and studio.get("caption_ids"):
+            with target.open("rb") as handle:
+                if hashlib.file_digest(handle, "sha256").hexdigest() != media["sha256"]:
+                    raise RuntimeError("原片已变更，无法把所选参考字幕绑定到这次听写。请重新登记原片。")
+            reference_file = data_dir() / "transcriptions" / task_id / "reference-tracks.json"
+            project["reference_tracks"] = json.loads(reference_file.read_text(encoding="utf-8"))
         refresh_risks(project)
         with closing(_connect()) as conn:
             conn.execute('BEGIN IMMEDIATE')
@@ -309,6 +333,9 @@ def _finish(task: dict, media: dict, segments: list[dict], raw: bytes, result_js
                 raise Cancelled()
             conn.execute('INSERT INTO projects VALUES (?,?,?,?)',
                          (pid, project['name'], project['updated_at'], json.dumps(project, ensure_ascii=False)))
+            if studio and studio.get('draft_provider') not in (None, '', 'off', 'local'):
+                from . import studio_drafts
+                studio_drafts.queue(conn, pid, studio['draft_provider'])
             current.update(status='completed', stage='完成', progress=100, project_id=pid,
                            segment_count=len(segments), detected_language=detected, error=None)
             _write(conn, current)
@@ -332,7 +359,9 @@ def run_one(stopped: Callable[[], bool] = lambda: False) -> bool:
     task_id = task['task_id']
     directory = data_dir() / 'transcriptions' / task_id
     try:
-        config = configuration()
+        options = task.get('studio')
+        config = studio_audio.settings(options['asr_model'], options['diarizer'], options['separation'],
+                                       options.get('preprocessing', 'original')) if options else configuration()
         if not config['ready']:
             raise RuntimeError('；'.join(config['reasons']))
         if stopped() or get_task(task_id)['status'] == 'cancelled':
@@ -353,6 +382,14 @@ def run_one(stopped: Callable[[], bool] = lambda: False) -> bool:
                      '-vn', '-sn', '-dn', '-af', 'aresample=async=1:first_pts=0',
                      '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', str(wave)],
                     task_id, directory / 'ffmpeg.log', stopped)
+        if options:
+            def run(arguments, log, progress=None):
+                run_command(arguments, task_id, directory / log, stopped, progress)
+            def stage(message, percent):
+                transition(task_id, stage=message, progress=percent)
+            segments, raw, evidence = studio_audio.analyze(task, directory, wave, config, run, stage)
+            _finish(task, media, segments, raw, evidence, config)
+            return True
         transition(task_id, stage='本地语音识别', progress=10)
         prefix = directory / 'transcription'
         engine_arguments = [config['engine_path'], '-m', config['model_path'], '-f', str(wave),
