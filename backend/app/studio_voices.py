@@ -14,7 +14,7 @@ import threading
 import wave
 
 from fastapi import APIRouter, HTTPException, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from . import studio_audio
 from .store import connect, data_dir, mutate_project, now, read_project, segment, uid
@@ -26,6 +26,8 @@ MIN_MARGIN = 0.10
 _decode_lock = threading.Lock()
 GENERIC = {"", "未确认", "未知", "听不清", "工作人员", "画外工作人员", "画外音", "画外", "旁白",
            "staff", "voiceover", "narrator", "unknown", "lumi", "露米", "主持人", "粉丝", "嘉宾"}
+CLUSTER_LABEL = re.compile(r"(?:speaker|spk)[_ -]*\d+", re.I)
+UNKNOWN_SPEAKERS = {"", "未确认", "未知", "听不清", "未识别", "unknown", "unassigned"}
 
 
 class CurrentCue(BaseModel):
@@ -45,6 +47,18 @@ class ApplyCluster(BaseModel):
     speaker: str = Field(min_length=1,max_length=100)
     only_empty: bool = True
     base_document_revision: int = Field(ge=1)
+
+
+class DraftSpeakerAssignment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    cluster_id: str = Field(min_length=1, max_length=100)
+    speaker: str = Field(min_length=1, max_length=100)
+
+
+class ApplyDraftSpeakers(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    base_document_revision: int = Field(ge=1)
+    assignments: list[DraftSpeakerAssignment] = Field(min_length=1, max_length=5000)
 
 
 class Enrollment(CurrentCue):
@@ -275,13 +289,90 @@ def cluster_members(project):
     groups = defaultdict(list)
     for cue in project["segments"]:
         evidence = cue.get("voice_evidence") or {}
-        labels = evidence.get("candidates", [])
-        if cue.get("deleted") or len(labels) != 1 or not re.fullmatch(r"(?:SPEAKER|SPK)[_ -]*\d+",labels[0],re.I):
+        labels = evidence.get("candidates") or ()
+        if cue.get("deleted") or len(labels) != 1 or not isinstance(labels[0], str) or not CLUSTER_LABEL.fullmatch(labels[0]):
             continue
         if cue.get("kind") == "screen" or evidence.get("stem") or cue.get("overlap"):
             continue
         groups[labels[0]].append(cue)
     return groups
+
+
+def needs_speaker(cue):
+    return (not cue.get("deleted") and cue.get("kind", "dialogue") == "dialogue"
+            and cue["review_status"] != "reviewed" and not cue.get("speaker", "").strip())
+
+
+def draft_speaker_evidence(cue):
+    evidence = cue["voice_evidence"]
+    return (cue.get("kind", "dialogue") == "dialogue" and not cue.get("unclear")
+            and not cue.get("timing_changed") and bool(cue.get("source_text", "").strip())
+            and all(evidence.get(key, cue[key]) == cue[key] for key in ("start_ms", "end_ms")))
+
+
+def draft_speaker_groups(project):
+    provenance = (project.get("track") or {}).get("asr") or {}
+    media = project.get("media") or {}
+    if media and any(provenance.get(origin) is not None and provenance[origin] != media.get(current)
+                     for origin, current in (("media_sha256", "sha256"), ("audio_track", "selected_audio_track"))):
+        return []
+
+    groups = []
+    for label, cues in sorted(cluster_members(project).items()):
+        members = [cue for cue in cues if draft_speaker_evidence(cue)]
+        if not members:
+            continue
+        known = {}
+        for cue in members:
+            name = cue.get("speaker", "").strip()
+            if (cue["review_status"] == "reviewed" and name.casefold() not in UNKNOWN_SPEAKERS
+                    and not CLUSTER_LABEL.fullmatch(name)):
+                known.setdefault(name.casefold(), name)
+        missing = [cue for cue in members if needs_speaker(cue)]
+        representative = min(members, key=lambda cue: (bool(audio_issue(cue)),
+            abs(cue["end_ms"] - cue["start_ms"] - 5000), cue["start_ms"]))
+        conflicting = len(known) > 1
+        groups.append(dict(cluster_id=label, total_cues=len(members), unassigned_cues=len(missing),
+            draft_cue_ids=[] if conflicting else [cue["segment_id"] for cue in missing],
+            suggestion=next(iter(known.values())) if len(known) == 1 else None,
+            basis="conflicting" if conflicting else "reviewed" if known else "unidentified",
+            representative_sid=representative["segment_id"]))
+    return groups
+
+
+@router.get("/projects/{pid}/draft-speakers")
+def draft_speakers(pid: str):
+    project = read_project(pid)
+    groups = draft_speaker_groups(project)
+    unresolved = sum(map(needs_speaker, project["segments"])) - sum(len(group["draft_cue_ids"]) for group in groups)
+    return dict(document_revision=project["document_revision"], groups=groups, unresolved_cues=unresolved)
+
+
+@router.post("/projects/{pid}/draft-speakers")
+def apply_draft_speakers(pid: str, body: ApplyDraftSpeakers):
+    from .main import invalidate_candidates, valid_speaker
+
+    assignments = {entry.cluster_id: entry.speaker.strip() for entry in body.assignments}
+    if len(assignments) != len(body.assignments):
+        raise HTTPException(422, "同一声音组只能填写一个说话人。")
+    if any(name.casefold() in UNKNOWN_SPEAKERS or not valid_speaker(name) or CLUSTER_LABEL.fullmatch(name)
+           for name in assignments.values()):
+        raise HTTPException(422, "请核对要填入的说话人姓名或称呼。")
+
+    def edit(project):
+        if project["document_revision"] != body.base_document_revision:
+            raise HTTPException(409, "项目已修改，请刷新说话人初稿。")
+        groups = {group["cluster_id"]: group["draft_cue_ids"] for group in draft_speaker_groups(project)}
+        if any(not groups.get(label) for label in assignments):
+            raise HTTPException(409, "所选声音组没有可批填的发言，或人物存在冲突。")
+        names = {sid: name for label, name in assignments.items() for sid in groups[label]}
+        for cue in project["segments"]:
+            if cue["segment_id"] in names:
+                cue.update(speaker=names[cue["segment_id"]], review_status="needs_review", revision=cue["revision"] + 1)
+        invalidate_candidates(project, set(names))
+        return {"applied": len(names)}
+
+    return mutate_project(pid, "human", "apply_draft_speakers", edit)
 
 
 @router.post("/projects/{pid}/voice-match-clusters")
@@ -346,7 +437,7 @@ def cue_audio(pid: str, sid: str, revision: int):
 def apply_cluster(pid: str, body: ApplyCluster):
     from .main import invalidate_candidates, valid_speaker
     speaker = body.speaker.strip()
-    if not speaker or not valid_speaker(speaker) or re.fullmatch(r"(?:speaker|spk)[_ -]*\d+", speaker,re.I):
+    if not speaker or not valid_speaker(speaker) or CLUSTER_LABEL.fullmatch(speaker):
         raise HTTPException(422,"请核对要填入的姓名")
     def edit(project):
         if project["document_revision"] != body.base_document_revision:

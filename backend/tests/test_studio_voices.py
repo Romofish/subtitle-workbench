@@ -134,3 +134,75 @@ def test_same_media_excludes_overlapping_reference_and_batch_is_reversible(clien
     assert [(r["speaker"],r["review_status"]) for r in result]==[("Miu","reviewed"),("Miu","needs_review"),("工作人员","unreviewed"),("Lena","reviewed")]
     restored=undo("batch",Undo(transaction_id=applied["result"]["transaction_id"]))["project"]
     assert [r["speaker"] for r in restored["segments"]]==[r["speaker"] for r in source["segments"]]
+
+
+def test_draft_speakers_batch_preserves_reviewed_manual_and_ambiguous_cues(client, monkeypatch):
+    from app.main import Undo, undo
+    from app.subtitles import new_segment
+
+    def row(sid, group=None, **changes):
+        index = len(cues)
+        start, end = 4000 * index, 4000 * index + 2800
+        evidence = dict(candidates=[group], start_ms=start, end_ms=end) if group else None
+        cues.append(new_segment(start, end, "สวัสดี") | dict(segment_id=sid, voice_evidence=evidence) | changes)
+
+    cues = []
+    row("known", "speaker_00", speaker="Miu", review_status="reviewed")
+    row("same", "speaker_00", speaker="miu", review_status="reviewed")
+    row("fill", "speaker_00")
+    row("manual", "speaker_00", speaker="保留手填")
+    row("reviewed", "speaker_00", review_status="reviewed")
+    row("unclear", "speaker_00", unclear=True)
+    row("overlap", "speaker_00", overlap=True)
+    row("stale", "speaker_00", timing_changed=True)
+    row("unknown")
+    row("named", "spk_01", speaker="Lena", review_status="reviewed")
+    row("other", "spk_01", speaker="Staff", review_status="reviewed")
+    row("conflict", "spk_01")
+    row("anonymous", "SPEAKER_02")
+    row("screen", "SPEAKER_02", kind="screen")
+    # Preview relies on this project's evidence. It works even without the optional voice model.
+    monkeypatch.setattr(voices, "current_model", lambda: pytest.fail("unexpected embedding inference"))
+    original = create_project(dict(project_id="drafts", name="drafts", document_revision=1, updated_at="now",
+                                   media=None, candidates=[], revisions=[], segments=cues))
+    path = "/api/studio/projects/drafts/draft-speakers"
+    preview = client.get(path).json()
+    assert preview["unresolved_cues"] == 5
+    groups = {group["cluster_id"]: group for group in preview["groups"]}
+    assert groups["speaker_00"]["suggestion"] == "Miu"
+    assert groups["speaker_00"]["draft_cue_ids"] == ["fill"]
+    assert groups["spk_01"]["basis"] == "conflicting" and not groups["spk_01"]["draft_cue_ids"]
+    assert groups["SPEAKER_02"]["suggestion"] is None
+    assert groups["SPEAKER_02"]["draft_cue_ids"] == ["anonymous"]
+
+    body = dict(base_document_revision=preview["document_revision"], assignments=[
+        dict(cluster_id="speaker_00", speaker="Miu"), dict(cluster_id="SPEAKER_02", speaker="主持人")])
+    conflicting = body | dict(assignments=body["assignments"] + [dict(cluster_id="spk_01", speaker="Lena")])
+    assert client.post(path, json=conflicting).status_code == 409
+    assert client.post(path, json=body | dict(assignments=[body["assignments"][0]] * 2)).status_code == 422
+    assert client.post(path, json=body | dict(assignments=[dict(cluster_id="SPEAKER_02", speaker="SPEAKER_02")])).status_code == 422
+    assert read_project("drafts") == original
+
+    applied = client.post(path, json=body)
+    assert applied.status_code == 200, applied.text
+    data = applied.json()
+    assert data["result"]["applied"] == 2
+    rows = {cue["segment_id"]: cue for cue in data["project"]["segments"]}
+    assert (rows["fill"]["speaker"], rows["anonymous"]["speaker"]) == ("Miu", "主持人")
+    assert rows["fill"]["review_status"] == rows["anonymous"]["review_status"] == "needs_review"
+    assert all(rows[sid]["speaker"] == "" for sid in ("unclear", "overlap", "unknown", "stale", "conflict", "screen", "reviewed"))
+    assert rows["manual"]["speaker"] == "保留手填" and rows["known"]["review_status"] == "reviewed"
+    assert client.post(path, json=body).status_code == 409
+    restored = undo("drafts", Undo(transaction_id=data["result"]["transaction_id"]))["project"]
+    assert [cue["speaker"] for cue in restored["segments"]] == [cue["speaker"] for cue in original["segments"]]
+
+
+def test_draft_speakers_withhold_evidence_from_a_different_audio_track(client):
+    from app.subtitles import new_segment
+
+    source = new_segment(0, 2800, "สวัสดี") | dict(voice_evidence={"candidates":["speaker_00"]})
+    create_project(dict(project_id="other-track", name="other track", document_revision=1, updated_at="now",
+                        media=dict(sha256="original", selected_audio_track=2),
+                        track=dict(asr=dict(media_sha256="original", audio_track=1)), segments=[source]))
+    response = client.get("/api/studio/projects/other-track/draft-speakers")
+    assert response.json() == {"document_revision":1, "groups":[], "unresolved_cues":1}

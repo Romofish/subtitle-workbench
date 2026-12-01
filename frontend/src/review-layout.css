@@ -100,6 +100,15 @@
 .speaker-panel-cue {margin:8px 0 0;color:var(--secondary);font-size:12px}
 .speaker-panel-cue b {color:var(--accent);font-weight:500}
 .speaker-panel-empty {color:var(--muted);font-size:12px;line-height:1.6}
+.draft-speakers {margin:8px 0;padding:8px 0;border-bottom:1px solid var(--border)}
+.draft-speakers summary {font-weight:650;cursor:pointer}
+.draft-speakers p {margin:6px 0;color:var(--secondary);line-height:1.5}
+.draft-speaker-group {display:grid;gap:5px;margin:8px 0;padding:8px 0;border-top:1px solid var(--border)}
+.draft-speaker-group strong {display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.draft-speaker-group small {color:var(--muted);font-weight:400}
+.draft-speaker-group input,.draft-speaker-group audio {width:100%;min-width:0}
+.draft-speaker-group audio {height:32px}
+.draft-speaker-group .text-button {justify-self:start;max-width:100%}
 .speaker-panel .same-audio {margin:10px 0 0}
 .speaker-panel .same-audio label {display:flex;align-items:flex-start;gap:6px;margin:6px 0;line-height:1.5}
 .speaker-panel .same-audio label>input[type=checkbox] {margin:3px 0 0;flex:none}
@@ -111,11 +120,12 @@
 
 @media (max-width:1400px) {
   .content .review-grid,.content .review-grid.speaker-collapsed {grid-template-columns:minmax(0,1.15fr) minmax(320px,1fr)}
+  .review-main,.cue-list-panel {position:static}
   .speaker-panel {grid-column:1/-1;position:static;max-height:none}
   .speaker-panel.collapsed .panel-heading {flex-direction:row;justify-content:space-between;padding:0 8px 0 12px}
 }
 @media (max-width:940px) {
   .content .review-grid,.content .review-grid.speaker-collapsed {grid-template-columns:1fr}
-  .review-main,.cue-list-panel {position:static;max-height:none;overflow:visible}
+  .review-main,.cue-list-panel {max-height:none;overflow:visible}
   .cue-list {max-height:70vh}
 }

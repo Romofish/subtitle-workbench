@@ -42,7 +42,7 @@ type Props = {
   selectedId: string; playingIds: Set<string>; highlightedId: string;
   select: (sid: string) => void; glossText?: (s: Segment) => string; isStudio: boolean;
   reviewed: number; onReimport: () => void; riskLabels: Record<string, string>;
-  speakers: string[]; busy: boolean;
+  speakers: string[]; speakerDrafts: ReadonlyMap<string, string>; busy: boolean;
   applyBatch: (fields: BatchFields, onlyEmpty: boolean) => Promise<boolean>;
   canUndoBatch: boolean; undoBatch: () => void;
 };
@@ -166,6 +166,7 @@ export function SubtitleList(props: Props) {
         const index = indexById.get(s.segment_id) ?? 0;
         const gloss = props.glossText?.(s);
         const voice = voiceLabel(s);
+        const suggestion = s.speaker ? '' : props.speakerDrafts.get(s.segment_id);
         const risk = s.risk_flags.filter(r => r !== 'missing_translation');
         return <div key={s.segment_id} data-sid={s.segment_id} role="option" aria-selected={selectedId === s.segment_id} tabIndex={0}
           className={['cue-row', selectedId === s.segment_id ? 'selected' : '', props.playingIds.has(s.segment_id) ? 'at-playhead' : '', checked.has(s.segment_id) ? 'checked' : ''].filter(Boolean).join(' ')}
@@ -176,8 +177,8 @@ export function SubtitleList(props: Props) {
           <div className="cue-row-time"><b>{String(index + 1).padStart(3, '0')}</b><span>{timecode(s.start_ms).slice(3)}</span></div>
           <div className="cue-row-body">
             <div className="cue-row-meta">
-              <span className={`speaker-tag tone-${speakerTone(s.speaker)}`}>{s.speaker || (props.isStudio ? '待辨认' : '未标人')}</span>
-              {voice && <span className="voice-tag" title="声音编号">{voice}</span>}
+              <span className={`speaker-tag tone-${speakerTone(s.speaker)}`}>{s.speaker || suggestion || (props.isStudio ? '待辨认' : '未标人')}</span>
+              {voice && !suggestion && <span className="voice-tag" title="声音编号">{voice}</span>}
               {s.addressee && <span>对 {s.addressee}</span>}
               {s.overlap && <span className="flag">抢话</span>}{s.unclear && <span className="flag">听不清</span>}
               {s.special_review && <span className="flag">特别审查</span>}
