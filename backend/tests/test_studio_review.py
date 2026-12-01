@@ -24,7 +24,7 @@ def test_glosses_survive_failure_and_never_confirm_speakers(tmp_path, monkeypatc
         def translate(source, context):
             lines = [(xml or bracket, xml_text or bracket_text)
                      for xml, xml_text, bracket, bracket_text in input_records.findall(source)]
-            calls.append(([tag for tag, _ in lines], context["batch_guide"]))
+            calls.append(([tag for tag, _ in lines], context.get("batch_guide")))
             if len(calls) == 1:
                 raise studio_mt.TranslationLimit("over limit")
             if len(calls) == 3:
@@ -32,6 +32,9 @@ def test_glosses_survive_failure_and_never_confirm_speakers(tmp_path, monkeypatc
             if len(calls) == 4:
                 assert source.startswith("[s004]")
                 return "这次没有编号"
+            if len(calls) == 5:
+                assert source == "ครับ"
+                return "ครับ"
             return "\n".join(f"<{tag}>初译{thai}</{tag}>" for tag, thai in lines)
         yield translate
 
@@ -44,11 +47,12 @@ def test_glosses_survive_failure_and_never_confirm_speakers(tmp_path, monkeypatc
     assert partial["fragments"] == {"4":" จ"}
     assert set(partial["values"]) == {"0","1","2"}
     assert partial["values"]["2"]["zh"] == "这句保留"
-    assert "s003" in calls[-1][1] and "Read-only Thai turns" in calls[-1][1]
+    assert partial["remaining_numbers"] == [4]
+    assert "s003" in calls[-2][1] and "Read-only Thai turns" in calls[-2][1]
     studio_drafts.start("p",studio_drafts.Choose(provider="qwen_plus"))
     assert studio_drafts.run_one()
     assert [tags for tags, _ in calls] == [
-        ["s001","s002","s003","s004"], ["s001","s002"], ["s003","s004"], ["s004"], ["s004"]]
+        ["s001","s002","s003","s004"], ["s001","s002"], ["s003","s004"], ["s004"], [], ["s004"]]
     assert studio_drafts.drafts("p")["state"] == "completed"
     assert read_project("p") == original
     original["segments"][0]["source_text"] = "ฟังใหม่"

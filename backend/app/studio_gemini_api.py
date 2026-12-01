@@ -70,6 +70,17 @@ class GenerationLimit(HTTPException):
         super().__init__(502, "本批素材或回稿超过 Gemini 上限。可缩小场景切片后续跑。")
 
 
+class IncompleteGeneration(HTTPException):
+    def __init__(self):
+        super().__init__(502, "Gemini 没有返回完整回稿。")
+
+
+class UpstreamError(HTTPException):
+    def __init__(self, upstream_status, detail):
+        super().__init__(502, detail)
+        self.upstream_status = upstream_status
+
+
 def config():
     path = data_dir() / ".studio-gemini.json"
     saved = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
@@ -125,7 +136,7 @@ def checked(response):
     if not response.is_success:
         detail = {400: "请求格式、素材或模型不适用", 401: "密钥无效", 403: "密钥或账号权限不足",
                   404: "模型或文件不存在", 429: "配额不足或限流"}.get(response.status_code, "服务请求未完成")
-        raise HTTPException(502, f"Gemini HTTP {response.status_code}，{detail}。")
+        raise UpstreamError(response.status_code, f"Gemini HTTP {response.status_code}，{detail}。")
     return response
 
 
@@ -202,6 +213,23 @@ def api_prompt(part):
             "screen 填写原字在画面中的位置。C/D 级须注明疑点和可支持的直译，完全辨不出时注明无法直译。")
 
 
+def generate_json(client, model, key, parts, schema, *, instructions=""):
+    request = {"contents": [{"role": "user", "parts": parts}], "generationConfig": {
+        "responseMimeType": "application/json", "responseJsonSchema": schema}}
+    if instructions:
+        request["systemInstruction"] = {"parts": [{"text": instructions}]}
+    response = client.post(BASE+"/v1beta/models/"+model+":generateContent",
+                           headers={"x-goog-api-key": key}, json=request)
+    if response.status_code == 413 or (response.status_code == 400 and generation_size_error(response)):
+        raise GenerationLimit()
+    candidates = checked(response).json().get("candidates", [])
+    if candidates and candidates[0].get("finishReason") == "MAX_TOKENS":
+        raise GenerationLimit()
+    if not candidates or candidates[0].get("finishReason") != "STOP":
+        raise IncompleteGeneration()
+    return "".join(p.get("text", "") for p in candidates[0].get("content", {}).get("parts", []) if not p.get("thought"))
+
+
 def run_part(part, model, key):
     cleanup = []
     parts = [{"text": api_prompt(part)}]
@@ -216,19 +244,7 @@ def run_part(part, model, key):
                     parts.extend([{"text": label}, media_ref(client, key, path, label, raw, cleanup)])
                 else:
                     parts.append({"text": label + "\n" + raw.decode("utf-8-sig")})
-            request = {"contents": [{"role": "user", "parts": parts}], "generationConfig": {
-                "responseMimeType": "application/json", "responseJsonSchema": RESPONSE_SCHEMA}}
-            response = client.post(BASE+"/v1beta/models/"+model+":generateContent",
-                                   headers={"x-goog-api-key": key}, json=request)
-            if response.status_code == 413 or (response.status_code == 400 and generation_size_error(response)):
-                raise GenerationLimit()
-            output = checked(response).json()
-            candidates = output.get("candidates", [])
-            if candidates and candidates[0].get("finishReason") == "MAX_TOKENS":
-                raise GenerationLimit()
-            if not candidates or candidates[0].get("finishReason") != "STOP":
-                raise HTTPException(502, "Gemini 没有返回完整回稿。")
-            return "".join(p.get("text", "") for p in candidates[0].get("content", {}).get("parts", []) if not p.get("thought"))
+            return generate_json(client, model, key, parts, RESPONSE_SCHEMA)
         finally:
             for name in cleanup:
                 try:
@@ -244,7 +260,8 @@ def generation_size_error(response):
         return False
     return bool(re.search(r"(input token count|context length|number of (?:videos|files|media parts))"
                           r".{0,80}(exceed|too (?:high|long)|maximum)|"
-                          r"too many (?:videos|audio files|files|media parts)", message))
+                          r"too many (?:videos|audio files|files|media parts)|"
+                          r"(?:schema|constraint).{0,80}(?:too complex|too many states|exceeds?.{0,30}limit)", message))
 
 
 def inputs(pid, package_id, role):

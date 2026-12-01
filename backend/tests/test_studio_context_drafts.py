@@ -99,6 +99,152 @@ def test_long_reply_with_repeated_ids_recovers_in_contextual_groups():
         (line.sid, line.signature, f"译文 {line.number}") for line in pending]
 
 
+def test_gemini_supplements_only_missing_drafts_with_exact_schema(tmp_path, monkeypatch):
+    from app import studio_gemini_api, studio_review_diff
+
+    p = project(tmp_path, monkeypatch)
+    existing, *_ = studio_drafts.draft_script(p)
+    with closing(connect()) as conn:
+        studio_drafts.tables(conn)
+        studio_drafts.write_turn(conn, "p", "qwen_plus", existing.sid, existing.signature, "保留的千问稿")
+    monkeypatch.setattr(studio_gemini_api, "settings", lambda: {"configured": True, "model": "gemini-test"})
+    monkeypatch.setattr(studio_gemini_api, "credential", lambda: "test")
+    requests = []
+
+    def generate_json(client, model, key, parts, schema, **kwargs):
+        requests.append((model, key, parts, schema, kwargs))
+        return '{"s003":"后一句","s002":"前一句"}'
+
+    monkeypatch.setattr(studio_gemini_api, "generate_json", generate_json)
+    queued = studio_drafts.start("p", studio_drafts.Choose(provider="qwen_plus", mode="gemini"))
+    assert queued["state"] == "queued" and queued["running_model"] == "gemini-test"
+    assert studio_drafts.run_one()
+    model, key, parts, schema, _ = requests[0]
+    assert len(requests) == 1 and (model, key) == ("gemini-test", "test")
+    assert schema["required"] == ["s002", "s003"] and schema["additionalProperties"] is False
+    payload = json.loads(parts[0]["text"])
+    assert [row["id"] for row in payload["turns"]] == ["s001", "s002", "s003"]
+    assert "保留的千问稿" not in parts[0]["text"]
+    result = studio_drafts.drafts("p")
+    assert result["state"] == "completed"
+    assert result["values"]["0"]["zh"] == "保留的千问稿"
+    assert result["values"]["1"]["zh"] == "前一句" and result["values"]["1"]["model"] == "gemini-test"
+    assert result["values"]["2"]["zh"] == "后一句"
+    snapshot = studio_review_diff.initial_snapshot(p)
+    assert snapshot["model"] == "qwen-mt-plus / gemini-test"
+    assert snapshot["rows"][1]["draft_model"] == "gemini-test"
+    assert [row["zh_text"] for row in read_project("p")["segments"]] == ["手写初稿"] * 3
+
+
+def test_local_supplement_reuses_exact_historical_signature_only(tmp_path, monkeypatch):
+    p = project(tmp_path, monkeypatch)
+    first, second, third = studio_drafts.draft_script(p)
+    with closing(connect()) as conn:
+        studio_drafts.tables(conn)
+        studio_drafts.write_turn(conn, "p", "qwen_plus", first.sid, first.signature, "保留千问译文")
+        studio_drafts.write_turn(conn, "p", "local", second.sid, second.signature, "本地译文")
+        studio_drafts.write_turn(conn, "p", "local", third.sid, "old-signature", "过时本地译文")
+    assert studio_drafts.drafts("p", "qwen_plus")["local_available"] == 1
+    response = studio_drafts.start("p", studio_drafts.Choose(provider="qwen_plus", mode="local"))
+    assert response["state"] == "partial"
+    assert response["values"]["0"]["zh"] == "保留千问译文"
+    assert response["values"]["1"]["model"] == studio_mt.model_id("local")
+    assert response["values"]["1"]["zh"] == "本地译文" and "2" not in response["values"]
+    portable = studio_drafts.portable_drafts("p")
+    studio_drafts.validate_archive(portable)
+    with closing(connect()) as conn, conn:
+        studio_drafts.restore_drafts(conn, "restored", portable)
+        assert studio_drafts.exact_drafts(studio_drafts.supplements(conn, "restored", "qwen_plus")) == {
+            (second.sid, second.signature): (studio_mt.model_id("local"), "本地译文")}
+
+
+def test_gemini_duplicate_or_unknown_cue_is_rejected(tmp_path, monkeypatch):
+    from app import studio_draft_gemini
+
+    p = project(tmp_path, monkeypatch)
+    targets = studio_drafts.draft_script(p)[:1]
+    for raw in ('{"s001":"一句","s001":"两次"}', '{"s002":"编号错了"}', '["译文"]'):
+        with pytest.raises(HTTPException, match="编号"):
+            studio_draft_gemini.read_drafts(raw, targets)
+    assert studio_draft_gemini.read_drafts(json.dumps({"s001": targets[0].text}), targets) == []
+
+
+def test_draft_stays_visible_after_confirming_speaker(tmp_path, monkeypatch):
+    from app import studio_gemini_api, studio_review_diff
+
+    p = project(tmp_path, monkeypatch)
+    for cue in p["segments"]:
+        cue.update(speaker="", review_status="unreviewed", zh_text="", manual_zh=False)
+    monkeypatch.setattr(studio_drafts, "studio_project", lambda pid: p)
+    monkeypatch.setattr(studio_gemini_api, "settings", lambda: {"configured": True, "model": "gemini-test"})
+    monkeypatch.setattr(studio_gemini_api, "credential", lambda: "test")
+    monkeypatch.setattr(studio_gemini_api, "generate_json",
+                        lambda *args, **kwargs: '{"s001":"Lumi","s002":"P’Na","s003":"P’Na"}')
+
+    studio_drafts.start("p", studio_drafts.Choose(provider="qwen_plus", mode="gemini"))
+    assert studio_drafts.run_one()
+    assert len(studio_drafts.drafts("p")["values"]) == 3
+    p["segments"][1].update(speaker="Miu", review_status="reviewed")
+    result = studio_drafts.drafts("p")
+    assert {sid: row["zh"] for sid, row in result["legacy_values"].items()} == {"0":"Lumi", "1":"P’Na", "2":"P’Na"}
+    assert not result["values"] and result["remaining_numbers"] == [1, 2, 3]
+    assert studio_review_diff.initial_snapshot(p)["rows"][1]["draft_model"] == "gemini-test"
+
+    p["segments"][1]["source_text"] = "ขอบคุณ"
+    p["segments"][2]["start_ms"] += 100
+    result = studio_drafts.drafts("p")
+    assert set(result["legacy_values"]) == {"0"}
+
+
+def test_gemini_bounds_batches_recovers_bad_numbers_and_keeps_valid_neighbours(monkeypatch):
+    from app import studio_draft_gemini, studio_gemini_api
+
+    context = {"terms": [], "examples": [], "background": []}
+    script = [studio_drafts.DraftLine(i, str(i), "สวัสดี" * 9, context, str(i), i // 24)
+              for i in range(1, 80)]
+    monkeypatch.setattr(studio_gemini_api, "credential", lambda: "test")
+    calls = {}
+
+    def generate(client, model, key, parts, schema, **kwargs):
+        tags = schema["required"]
+        turns = json.loads(parts[0]["text"])["turns"]
+        assert 1 <= len(tags) <= studio_draft_gemini.TARGET_LIMIT
+        assert [row["id"] for row in turns if row.get("target")] == tags
+        calls[tuple(tags)] = len(turns)
+        if tags[0] == "s001" and len(tags) == 23:
+            raise studio_gemini_api.GenerationLimit()
+        if tags[0] == "s001" and len(tags) == 11:
+            return '{"s001":"错误的重号","s001":"错误的重号"}'
+        return json.dumps({tag: "" if tag == "s003" else f"译文 {tag}" for tag in reversed(tags)})
+
+    monkeypatch.setattr(studio_gemini_api, "generate_json", generate)
+    completed = [row for group in studio_draft_gemini.translate_groups(
+        {}, script, script, "gemini-test", lambda: False, studio_drafts.scene_cut) for row in group]
+    assert sorted(int(sid) for sid, _, _ in completed) == [line.number for line in script if line.number != 3]
+    assert calls[tuple(f"s{i:03}" for i in range(1, 12))] < calls[tuple(f"s{i:03}" for i in range(1, 24))]
+    assert ("s003",) not in calls
+    assert ("79", "79", "译文 s079") in completed
+
+
+def test_qwen_binds_single_plain_reply_only_after_number_recovery_fails():
+    context = {"terms": [], "examples": [], "background": [], "before": "ขอบคุณ"}
+    script = [studio_drafts.DraftLine(i, str(i), "สวัสดี", context, str(i), 0) for i in (2, 8)]
+    calls = []
+
+    def translate(text, context):
+        calls.append(text)
+        if studio_drafts.CUE_MARKER.search(text):
+            return "没有可靠编号的多句回稿"
+        if context is not None:
+            raise studio_mt.TranslationLimit("过长")
+        return "你好"
+
+    batch, = studio_drafts.planned_targets({}, script, script)
+    assert list(studio_drafts.translate_batch({}, script, batch, translate, lambda: False)) == [
+        [("2", "2", "你好")], [("8", "8", "你好")]]
+    assert calls.count("สวัสดี") == 4
+
+
 def test_imported_english_is_not_a_draft_source(tmp_path, monkeypatch):
     p = project(tmp_path,monkeypatch,"en")
     with pytest.raises(HTTPException):

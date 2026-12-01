@@ -137,7 +137,16 @@ def initial_snapshot(project):
                  kind=s.get("kind","dialogue"), zh=selected.get(s["segment_id"],{}).get("zh",""),
                  legacy=s["segment_id"] in drafts.get("legacy_values",{}) and s["segment_id"] not in drafts["values"])
             for s in live_segments(project)]
-    return dict(model=drafts.get("model",""), rows=rows)
+    base_model = drafts.get("model", "")
+    used = set()
+    for row in rows:
+        if row["zh"]:
+            model = selected[row["sid"]].get("model")
+            if model:
+                row["draft_model"] = model
+            used.add(model or base_model)
+    models = ([base_model] if base_model in used else []) + sorted(used - {base_model})
+    return dict(model=" / ".join(models) if models else base_model, rows=rows)
 
 
 def validate_production_reviews(project):
