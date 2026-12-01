@@ -95,6 +95,9 @@ $clipMp4  = Join-Path $workDir "$chunkId.mp4"
 $origWav  = Join-Path $workDir "$chunkId.orig44k.wav"
 
 # 1) 看口型/辨画面/核花字的轻量工作片（精确寻址重编码，零起点）
+# 实测提示（EP.5 Reaction）：若源片为 Opus/AAC 且 `-ss` 非 0，`libx264` 默认 B-frames 与 `-avoid_negative_ts make_zero`
+# 易带来约 80 ms 视频起点偏移与 ~21 ms AAC priming 延迟；可改用 `-vf "scale=-2:480,setpts=PTS-STARTPTS" -af "asetpts=PTS-STARTPTS" -bf 0`
+# （省略 `-avoid_negative_ts make_zero`），首段从 0 起播时亦可直接混入已校准的 `P001.original.flac`，确保 `start_time=0.0` 与 `|lag_ms| <= 1 ms`。
 ffmpeg -v error -nostdin -y -ss $startSec -i $src -t $durSec `
     -map 0:v:0 -map 0:a:0 -vf 'scale=960:-2' `
     -c:v libx264 -preset ultrafast -crf 22 -pix_fmt yuv420p `
