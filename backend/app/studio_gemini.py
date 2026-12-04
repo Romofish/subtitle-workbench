@@ -440,10 +440,11 @@ def episode_directory(project):
     return None
 
 
-def package_root(pid):
+def package_root(pid, project=None):
     if not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", pid):
         raise HTTPException(422, "项目编号无效。")
-    project = read_project(pid)
+    if project is None:
+        project = read_project(pid)
     track = project.get("track") or {}
     studio_config = (track.get("asr") or {}).get("studio") or {}
     source_id = studio_config.get("source_id") or track.get("source_id")
@@ -515,6 +516,8 @@ def export(pid: str, body: ExportRequest):
             except OSError:
                 if not destination.is_dir():
                     raise
+    from .project_removal import register_package
+    register_package(pid, destination)
     return {"package_id": package_id, "path": str(destination), "parts": len(chapters),
             "cue_count": len(owned), "thai_count": thai_count,
             "confirmed_speaker_count": sum(bool(cue.get("speaker")) for cue in owned)}

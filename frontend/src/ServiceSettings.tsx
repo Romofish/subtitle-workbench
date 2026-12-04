@@ -19,8 +19,8 @@ const services = {
   },
 };
 
-export function ServiceSettings({ service, compact = false, onSaved }: {
-  service: Service; compact?: boolean; onSaved?: (config: ServiceConfig) => void;
+export function ServiceSettings({ service, compact = false, showModel = true, onSaved }: {
+  service: Service; compact?: boolean; showModel?: boolean; onSaved?: (config: ServiceConfig) => void;
 }) {
   const info = services[service];
   const [config, setConfig] = useState<ServiceConfig | null>(null);
@@ -63,7 +63,9 @@ export function ServiceSettings({ service, compact = false, onSaved }: {
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void act(async () => {
-      const body = service === 'gemini' ? { model, api_key: key.trim() || null } : { model, region, workspace: workspace.trim(), key: key.trim() };
+      const body = service === 'gemini'
+        ? { model, api_key: key.trim() || null }
+        : { ...(showModel ? { model } : {}), region, workspace: workspace.trim(), key: key.trim() };
       const result = await api<ServiceConfig>(info.path, { method: 'PUT', body: JSON.stringify(body) });
       setConfig(result);
       setModel(result.model);
@@ -77,7 +79,7 @@ export function ServiceSettings({ service, compact = false, onSaved }: {
   const additional = [...new Set([config?.model || '', ...accountModels])]
     .filter(id => id && !options.some(option => option.id === id));
   const selected = options.find(option => option.id === model);
-  const dirty = Boolean(key.trim() || model !== config?.model ||
+  const dirty = Boolean(key.trim() || (showModel && model !== config?.model) ||
     (service === 'qwen' && (region !== config?.region || workspace.trim() !== (config?.workspace || ''))));
   const form = <>
     {!config && !feedback && <p role="status" className="muted">正在读取设置…</p>}
@@ -86,13 +88,13 @@ export function ServiceSettings({ service, compact = false, onSaved }: {
         value={key} onChange={event => { setKey(event.target.value); setFeedback(null); }}
         placeholder={config.configured ? '已保存，可在此替换' : '粘贴 API Key'}/></label>
         : <p className="muted">在工作台运行环境中配置 <code>{info.key}</code>。</p>}
-      <label>默认模型<select aria-label={info.name + ' 默认模型'} value={model} disabled={busy} onChange={event => { setModel(event.target.value); setFeedback(null); }}>
+      {showModel && <label>默认模型<select aria-label={info.name + ' 默认模型'} value={model} disabled={busy} onChange={event => { setModel(event.target.value); setFeedback(null); }}>
         {options.map(option => <option key={option.id} value={option.id}>{option.label}{option.recommended ? ' · 推荐' : ''}（{option.id}）</option>)}
         {additional.map(id => <option key={id}>{id}</option>)}
-      </select></label>
-      {selected && <p className="service-model-note">{selected.description}</p>}
+      </select></label>}
+      {showModel && selected && <p className="service-model-note">{selected.description}</p>}
       <div className="service-actions">
-        <button type="submit" className="primary" disabled={busy || !dirty || !model || (!config.configured && !key.trim() && service === 'qwen')}>保存设置</button>
+        <button type="submit" className="primary" disabled={busy || !dirty || (showModel && !model) || (!config.configured && !key.trim() && service === 'qwen')}>保存设置</button>
         <button type="button" disabled={busy || !config.configured || dirty} aria-label={'测试 ' + info.name + ' 连通性'} title={info.test}
           onClick={() => void act(async () => (await api<{ message: string }>(info.path + '/test', { method: 'POST' })).message)}>测试连通性</button>
         {service === 'gemini' && config.configured && <button type="button" className="text-button" disabled={busy || Boolean(key.trim())}

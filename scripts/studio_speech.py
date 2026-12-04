@@ -1,10 +1,12 @@
-"""Local inference for the Studio worker. Run ASR and CUDA separation in separate processes."""
+"""Prepare Studio speech evidence from local inference or a cloud transcript."""
 import argparse
 from bisect import bisect_right
 from collections import Counter, defaultdict
 import json
 import os
 from pathlib import Path
+import re
+from types import SimpleNamespace
 import wave
 
 import numpy as np
@@ -87,6 +89,104 @@ def align_continuous(segments, ranges, duration):
     return {index: "".join(parts).strip() for index, parts in aligned.items()}, uncertain
 
 
+def cloud_interval(row, duration):
+    start, end = row.get("begin_time"), row.get("end_time")
+    if type(start) is not int or type(end) is not int or not 0 <= start < min(end, duration):
+        raise ValueError("百炼转写结果的时间戳无效")
+    return start, min(end, duration)
+
+
+def cloud_sentences(payload, duration):
+    transcripts = payload.get("transcripts") if isinstance(payload, dict) else None
+    if not isinstance(transcripts, list):
+        raise ValueError("百炼转写结果缺少有效的 transcripts")
+    sentences = []
+    for transcript in transcripts:
+        items = transcript.get("sentences") if isinstance(transcript, dict) else None
+        if not isinstance(items, list):
+            raise ValueError("百炼转写结果缺少有效的 sentences")
+        if not items and transcript.get("text"):
+            raise ValueError("百炼转写结果有文本但缺少字幕时码")
+        for item in items:
+            if not isinstance(item, dict) or not isinstance(item.get("text"), str):
+                raise ValueError("百炼转写结果包含无效的句子")
+            text = item["text"].strip()
+            words = item.get("words")
+            if words is None:
+                words = []
+            if not isinstance(words, list) or any(not isinstance(word, dict) for word in words):
+                raise ValueError("百炼转写结果包含无效的词时间戳")
+            if not text:
+                if any(word.get("text") or word.get("punctuation") for word in words):
+                    raise ValueError("百炼转写结果有词但缺少对应的句子文本")
+                continue
+            start, end = cloud_interval(item, duration)
+            # Preserve the returned word evidence even when it cannot be aligned faithfully.
+            word_evidence = [{key: word[key] for key in ("begin_time", "end_time", "text", "punctuation")
+                              if key in word} for word in words]
+            sentences.append(dict(begin_time=start, end_time=end, text=text, words=word_evidence))
+    return sorted(sentences, key=lambda sentence: sentence["begin_time"])
+
+
+def cloud_words(sentence, duration):
+    """Map token times onto the provider's exact Thai spelling, spacing and punctuation."""
+    text = sentence["text"]
+    tokens = []
+    for word in sentence["words"]:
+        word_text, punctuation = word.get("text"), word.get("punctuation") or ""
+        if not isinstance(word_text, str) or not isinstance(punctuation, str):
+            return []
+        token = re.sub(r"\s+", "", word_text + punctuation)
+        if not token:
+            continue
+        try:
+            start, end = cloud_interval(word, duration)
+        except ValueError:
+            return []
+        if (tokens and start < tokens[-1][1]) or start < sentence["begin_time"] or end > sentence["end_time"]:
+            return []
+        tokens.append((token, start, end))
+    if not tokens or "".join(token for token, _, _ in tokens) != re.sub(r"\s+", "", text):
+        return []
+    character_ends = [match.end() for match in re.finditer(r"\S", text)]
+    fragments = []
+    previous = consumed = 0
+    for token, start, end in tokens:
+        consumed += len(token)
+        stop = character_ends[consumed - 1]
+        fragments.append(SimpleNamespace(start=start / 1000, end=end / 1000, word=text[previous:stop]))
+        previous = stop
+    return fragments
+
+
+def cloud_evidence(payload, duration, ranges, directory, manual, review_flags):
+    sentences = cloud_sentences(payload, duration)
+    if manual:
+        result = [dict(start=sentence["begin_time"], end=sentence["end_time"], candidates=[], stem=None,
+                       text=sentence["text"], flags=[]) for sentence in sentences]
+    else:
+        continuous = []
+        for index, sentence in enumerate(sentences):
+            words = cloud_words(sentence, duration)
+            prefix = " " if index else ""
+            if words:
+                words[0].word = prefix + words[0].word
+            continuous.append(SimpleNamespace(start=sentence["begin_time"] / 1000, end=sentence["end_time"] / 1000,
+                              text=prefix + sentence["text"], words=words))
+        full_text, result = align_continuous(continuous, ranges, duration)
+        for index, (start, end, speakers) in enumerate(ranges):
+            folder = directory / "voices" / f"{start}-{end}"
+            item = dict(start=start, end=end, candidates=speakers, stem=None, text=full_text.get(index, ""), flags=[])
+            if (folder / "A.wav").is_file() and (folder / "B.wav").is_file():
+                item["has_stems"] = True
+            result.append(item)
+    for item in result:
+        item["text"] = item["text"].strip()
+        item["flags"].extend(review_flags(item["text"], (item["end"] - item["start"]) * 16))
+    return {"result": {"language": "th", "sentences": sentences},
+            "windows": sorted(result, key=lambda item: item["start"])}
+
+
 def cuda_directory():
     tools = Path(os.environ.get("WORKBENCH_TOOLS_DIR", Path(os.environ.get("LOCALAPPDATA", "")) / "Programs/SubtitleWorkbench"))
     portable = tools / "vocal-separator/venv/Lib/site-packages/torch/lib"
@@ -125,18 +225,28 @@ def separate(session, samples, folder):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("split", "asr", "compare"))
+    parser.add_argument("mode", choices=("split", "asr", "compare", "cloud"))
     parser.add_argument("wav", type=Path)
     parser.add_argument("rttm", type=Path)
     parser.add_argument("model", type=Path)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--original-wav", type=Path)
     parser.add_argument("--asr", choices=("whisper_th", "qwen", "qwen17", "typhoon"), default="whisper_th")
+    parser.add_argument("--manual", action="store_true")
     args = parser.parse_args()
+    if args.manual and args.mode != "cloud":
+        parser.error("--manual is only available for cloud alignment")
     with wave.open(str(args.wav), "rb") as wav:
         if (wav.getnchannels(), wav.getsampwidth(), wav.getframerate()) != (1, 2, RATE):
             raise ValueError("Expected mono PCM16 at 16 kHz")
-        ranges = [] if args.mode == "compare" else list(windows(args.rttm.read_text(encoding="utf-8"), wav.getnframes() // 16))
+        duration = wav.getnframes() // 16
+        ranges = [] if args.mode == "compare" or args.manual else list(windows(args.rttm.read_text(encoding="utf-8"), duration))
+        if args.mode == "cloud":
+            from thai_audio_windows import review_flags
+            payload = json.loads(args.model.read_text(encoding="utf-8"))
+            evidence = cloud_evidence(payload, duration, ranges, args.directory, args.manual, review_flags)
+            (args.directory / "transcription.json").write_text(json.dumps(evidence, ensure_ascii=False), encoding="utf-8")
+            return
         if args.mode == "split":
             session = None
             for start, end, speakers in ranges:

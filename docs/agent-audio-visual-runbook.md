@@ -9,7 +9,7 @@
 > 4. 严禁把 30–60 分钟整片音轨一次性塞进人声分离；必须按场景/话轮分段处理（每段约 2 分钟，前后各留 2 秒重叠），先拿 **1 段试跑并通过音画双向测试**，再批量跑其余分段。
 > 5. 严禁只听人声分离轨定稿：BS-RoFormer 会削弱部分极轻声、气音、合唱与抢话句尾，**必须成对保留 `original44k.wav` 与 `vocals44k.wav` / `vocals16k.wav`**，疑难处回原声复核。
 > 6. 严禁用英文轨生成转写、初译、补词或校时；英文轨仅在原声仍无法辨认或独立初译后做逐段只读对照。
-> 7. 指定由 Gemini / Antigravity 接手时，在 Studio 确认内容切点，按 P 编号交出 v4 看画片、所选音轨的无损 FLAC、片内泰文 SRT 和话轮清单。可选人物参考音、分离轨和辨音候选随清单勾选，按段手动交接或在 Studio 里直连。SRT 只署人工已确认的发言人。单人模式按同一清单逐段保存和续跑。[Gemini 分段交接](long-video-workflow.md#给-gemini-切原声音频)
+> 7. 手动交给 Gemini 独立听译时，从同版原片准备 P 编号看画片及原声，原样附上下载时保存的随片英文字幕供只读复核，工作台的既有稿件和人物标记留在本机。[独立手动交接](long-video-workflow.md#独立手动交接原声与随片英文) 走 Studio 内置交接时，在工作台确认内容切点、勾选参考材料，再按段发送或直连。[Studio 内置交接](long-video-workflow.md#studio-内置交接)
 > 8. 产出的中间文件、切片、人声轨与对齐报告统一写入该期 `中文字幕制作/工作稿/`，不污染 `字幕校对/` 和 `最终交付/`。
 
 ---
@@ -52,6 +52,8 @@ foreach ($p in @("$ffbin\ffmpeg.exe", "$ffbin\ffprobe.exe", $sepExe, $sepModel, 
 & $sepPy -c "import torch; assert torch.cuda.is_available(), 'CUDA 不可用'; print('CUDA OK:', torch.cuda.get_device_name(0))"
 python -c "import numpy; print('Python NumPy OK:', numpy.__version__)"
 ```
+
+在 Windows 受限工作区，若 BS-RoFormer 加载完成后卡在读取 PCM，检查堆栈是否停在 `numba.core.caching` 的临时文件创建。处理《爱的港湾》EP.3、EP.4 时，将 `NUMBA_CACHE_DIR` 设为工作区内的可写目录，并把 `NUMBA_CACHE_LOCATOR_CLASSES` 设为 `UserProvidedCacheLocator`，随后同一模型从原片分段继续在 CUDA 上运行。只在启动这批分离任务的终端中设置这两个环境变量。
 
 ---
 

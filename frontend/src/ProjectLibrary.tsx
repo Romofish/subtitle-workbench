@@ -12,6 +12,70 @@ const sourceName = (project: ProjectSummary) => project.archive_source?.platform
 const programmeDate = (project: ProjectSummary) => project.archive_source ? project.archive_source.date : project.created_at?.slice(0, 10);
 const messageOf = (error: unknown) => error instanceof Error ? error.message : String(error);
 
+function archiveFolder(project: ProjectSummary) {
+  const archive = project.archive_source;
+  if (!archive) return '';
+  if (archive.folder) return archive.folder.replaceAll('\\', '/');
+  const pieces = project.media?.path?.replaceAll('\\', '/').split('/') || [];
+  pieces.pop();
+  // Projects imported before the folder was saved usually live inside a dated episode folder.
+  if (pieces.length > 1 && /^\d{4}-\d{2}-\d{2}(?:[_ .–-]|$)/.test(pieces.at(-1) || '')) pieces.pop();
+  return pieces.join('/') || archive.platform;
+}
+
+export function ProjectSidebar({ projects, active, busy, open }: {
+  projects: ProjectSummary[]; active?: string; busy: boolean; open: (id: string) => void;
+}) {
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const folders = new Map<string, ProjectSummary[]>();
+  const loose: ProjectSummary[] = [];
+  for (const project of projects) {
+    if (project.removed_at) continue;
+    const folder = archiveFolder(project);
+    if (!folder) loose.push(project);
+    else {
+      if (!folders.has(folder)) folders.set(folder, []);
+      folders.get(folder)!.push(project);
+    }
+  }
+  const activeFolder = Array.from(folders).find(([, list]) => list.some(project => project.project_id === active))?.[0];
+  useEffect(() => {
+    if (activeFolder) setExpanded(previous => ({ ...previous, [activeFolder]: true }));
+  }, [activeFolder, active]);
+
+  function row(project: ProjectSummary, dated: boolean) {
+    const current = active === project.project_id;
+    return <button key={project.project_id} title={project.name} aria-current={current?'page':undefined}
+      className={`project-item ${current?'active':''}`} disabled={busy} onClick={() => open(project.project_id)}>
+      <Icon name="subtitle" size={15}/><span>{project.name}<small>{dated && project.archive_source?.date &&
+        <time dateTime={project.archive_source.date}>{project.archive_source.date} · </time>}
+        {project.segment_count ? `${project.reviewed_count} / ${project.segment_count} 已审阅`
+          : dated ? '待预处理' : project.reference_count ? `${project.reference_count} 条参考轨` : '暂无字幕'}</small></span>
+      {current && <i/>}
+    </button>;
+  }
+
+  return <nav className="project-nav" aria-label="项目目录">
+    {[...folders].map(([folder, entries], index) => {
+      const show = expanded[folder] ?? (activeFolder ? activeFolder === folder : index === 0);
+      const name = folder.split('/').filter(Boolean).at(-1) || folder;
+      const ordered = [...entries].sort((a, b) => {
+        const dateA = a.archive_source?.date || '9999', dateB = b.archive_source?.date || '9999';
+        return dateA.localeCompare(dateB) || a.name.localeCompare(b.name, undefined, { numeric: true });
+      });
+      return <section key={folder} className="sidebar-folder">
+        <button className="sidebar-folder-toggle" title={folder} aria-expanded={show}
+          onClick={() => setExpanded(previous => ({ ...previous, [folder]: !show }))}>
+          <Icon name="chevron" size={13}/><Icon name="folder" size={15}/><span>{name}</span><small>{entries.length}</small>
+        </button>
+        {show && <div className="sidebar-folder-items">{ordered.map(project => row(project, true))}</div>}
+      </section>;
+    })}
+    {loose.map(project => row(project, false))}
+    {!folders.size && !loose.length && <p className="sidebar-empty">暂无项目</p>}
+  </nav>;
+}
+
 type Props = {
   projects: ProjectSummary[];
   busy: boolean;
@@ -27,6 +91,7 @@ export function ProjectLibrary({ projects, busy, open, importFolder, updated }: 
   const [removed, setRemoved] = useState(false);
   const [page, setPage] = useState(0);
   const [target, setTarget] = useState<ProjectSummary | null>(null);
+  const [permanent, setPermanent] = useState(false);
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
@@ -59,15 +124,26 @@ export function ProjectLibrary({ projects, busy, open, importFolder, updated }: 
     groups.set(month, entries);
   }
 
-  async function changeVisibility(project: ProjectSummary, remove: boolean) {
+  function confirmRemoval(project: ProjectSummary) {
+    setError('');
+    setPermanent(Boolean(project.removed_at));
+    setTarget(project);
+  }
+
+  async function changeVisibility(project: ProjectSummary, action: 'remove' | 'restore' | 'delete') {
     setPending(true);
     setFeedback('');
     setError('');
     try {
-      await api('/projects/' + project.project_id + '/visibility', { method: 'PUT', body: JSON.stringify({ removed: remove }) });
+      const path = '/projects/' + project.project_id;
+      const deletion = action === 'delete'
+        ? await api<{ cleanup_pending: boolean }>(path, { method: 'DELETE' })
+        : await api<void>(path + '/visibility', { method: 'PUT', body: JSON.stringify({ removed: action === 'remove' }) });
       setTarget(null);
-      await updated(remove ? project.project_id : undefined);
-      setFeedback(remove ? '项目已移除，可在「已移除」中恢复。' : '项目已恢复到列表。');
+      await updated(action === 'restore' ? undefined : project.project_id);
+      setFeedback(deletion?.cleanup_pending ? '项目已移除，可以重新导入。仍被占用的文件将在工作台下次启动时重试清理。'
+        : action === 'delete' ? '项目已彻底移除。可从原始下载文件夹重新导入。'
+        : action === 'remove' ? '项目已移除，可在「已移除」中恢复。' : '项目已恢复到列表。');
     } catch (error) {
       setError(messageOf(error));
     } finally {
@@ -114,8 +190,12 @@ export function ProjectLibrary({ projects, busy, open, importFolder, updated }: 
             {project.segment_count > 0 ? <span>{project.reviewed_count} / {project.segment_count} 已审阅</span>
               : <span>{project.reference_count ? project.reference_count + ' 条参考轨' : '暂无字幕'}</span>}
           </div>
-          <button className="library-row-action" onClick={() => removed ? void changeVisibility(project, false) : setTarget(project)}
-            aria-label={(removed ? '恢复 ' : '移除 ') + project.name} disabled={pending || busy}>{removed ? '恢复' : '移除'}</button>
+          <div className="library-row-actions">
+            {removed && <button onClick={() => void changeVisibility(project, 'restore')}
+              aria-label={'恢复 ' + project.name} disabled={pending || busy}>恢复</button>}
+            <button onClick={() => confirmRemoval(project)} aria-label={(removed ? '彻底移除 ' : '移除 ') + project.name}
+              disabled={pending || busy}>{removed ? '彻底移除' : '移除'}</button>
+          </div>
         </li>)}</ul>
       </section>)}
       {!matches.length && <p className="library-empty">{query || platform ? '没有符合搜索条件的项目。' : removed ? '暂无已移除项目。' : '暂无项目。导入 YouTube 或 CH3+ 下载文件夹即可开始。'}</p>}
@@ -128,24 +208,33 @@ export function ProjectLibrary({ projects, busy, open, importFolder, updated }: 
         <button className="icon-button" aria-label="下一页项目" disabled={currentPage + 1 === pages} onClick={() => setPage(currentPage + 1)}><Icon name="chevron" size={14}/></button>
       </div>}
     </footer>
-    {target && <Modal title="移除项目" close={close}>
+    {target && <Modal title={target.removed_at ? '彻底移除项目' : '移除项目'} close={close}>
       <div className="library-confirm">
-        <p>从项目列表移除「{target.name}」？原片、字幕和审阅记录都会保留，可在「已移除」中恢复。</p>
+        <p>「{target.name}」</p>
+        {!target.removed_at && <fieldset className="library-removal-options" aria-label="移除方式" disabled={pending}>
+          <label><input type="radio" name="project-removal" checked={!permanent} onChange={() => setPermanent(false)}/>
+            <span><strong>移出列表</strong><small>保留项目数据，可在「已移除」中恢复。</small></span></label>
+          <label><input type="radio" name="project-removal" checked={permanent} onChange={() => setPermanent(true)}/>
+            <span><strong>彻底移除</strong><small>清理处理数据，之后可重新导入原始下载文件夹。</small></span></label>
+        </fieldset>}
+        {permanent && <p className="library-error">永久删除工作台里的字幕、审阅记录、转写、分轨、项目缓存和可核实的未修改交接包。原始下载文件、素材库原片和手修文件会保留。此操作无法撤销。</p>}
         {error && <p className="library-error" role="alert">{error}</p>}
-        <div className="modal-actions"><button onClick={close} disabled={pending}>取消</button><button className="primary" onClick={() => void changeVisibility(target, true)} disabled={pending}>{pending ? '正在移除…' : '确认移除'}</button></div>
+        <div className="modal-actions"><button onClick={close} disabled={pending}>取消</button>
+          <button className={permanent ? 'library-delete' : 'primary'} onClick={() => void changeVisibility(target, permanent ? 'delete' : 'remove')}
+            disabled={pending}>{pending ? '正在移除…' : permanent ? '确认彻底移除' : '确认移出列表'}</button></div>
       </div>
     </Modal>}
   </section>;
 }
 
 type ItemStatus = 'new' | 'existing' | 'removed' | 'imported';
-type FolderItem = { video: string; title: string; platform: string; date: string | null; subtitles: string[]; status: ItemStatus };
+type FolderItem = { video: string; title: string; platform: string; date: string | null; subtitles: string[]; status: ItemStatus; project_id?: string };
 type ScanResult = { path: string; items: FolderItem[]; warnings: string[] };
-type ImportResult = { status: Exclude<ItemStatus, 'new'>; warnings: string[] };
+type ImportResult = { status: Exclude<ItemStatus, 'new'>; warnings: string[]; project_id: string };
 type FolderLocation = { platform: string; path: string };
 const IMPORT_STATUS = { existing: '已有项目', removed: '已移除，可恢复', imported: '已导入' };
 
-export function ImportProjectFolder({ close, updated }: { close: () => void; updated: () => Promise<void> }) {
+export function ImportProjectFolder({ close, updated, prepare }: { close: () => void; updated: (onlyImportedId?: string) => Promise<void>; prepare: (id: string) => void }) {
   const [path, setPath] = useState('');
   const [locations, setLocations] = useState<FolderLocation[]>([]);
   const [scan, setScan] = useState<ScanResult | null>(null);
@@ -201,6 +290,7 @@ export function ImportProjectFolder({ close, updated }: { close: () => void; upd
     setState('import');
     setError('');
     const counts = { done: 0, total: selected.length, added: 0, skipped: 0, failed: 0 };
+    const imported: string[] = [];
     setProgress({ ...counts });
     try {
       for (const item of selected) {
@@ -208,9 +298,13 @@ export function ImportProjectFolder({ close, updated }: { close: () => void; upd
           const result = await api<ImportResult>('/projects/folders/import', {
             method: 'POST', body: JSON.stringify({ path: scan.path, video: item.video }),
           });
-          setScan(current => current && ({ ...current, items: current.items.map(row => row.video === item.video ? { ...row, status: result.status } : row) }));
+          setScan(current => current && ({ ...current, items: current.items.map(row => row.video === item.video
+            ? { ...row, status: result.status, project_id: result.project_id } : row) }));
           setMessages(current => ({ ...current, [item.video]: result.warnings }));
-          if (result.status === 'imported') counts.added++;
+          if (result.status === 'imported') {
+            imported.push(result.project_id);
+            counts.added++;
+          }
           else counts.skipped++;
         } catch (error) {
           setMessages(current => ({ ...current, [item.video]: [messageOf(error)] }));
@@ -219,7 +313,7 @@ export function ImportProjectFolder({ close, updated }: { close: () => void; upd
         counts.done++;
         setProgress({ ...counts });
       }
-      await updated();
+      await updated(imported.length === 1 ? imported[0] : undefined);
     } catch (error) {
       setError(messageOf(error));
     } finally {
@@ -255,6 +349,9 @@ export function ImportProjectFolder({ close, updated }: { close: () => void; upd
             onChange={event => setChecked(new Set(event.target.checked ? newItems.map(item => item.video) : []))} disabled={pending}/>全选可导入项目</label>}
         </div>
         {scan.warnings.length > 0 && <p className="library-error">{scan.warnings.join(' · ')}</p>}
+        {scan.items.some(item => item.status === 'removed') && <p className="folder-removed-hint muted">
+          要继续旧项目，到「项目库 → 已移除」恢复。要从头开始，先在同处彻底移除，再扫描并导入。
+        </p>}
         {!scan.items.length && <p className="library-empty">未发现原视频。可以选择下载总目录或单期文件夹。</p>}
         <ul>{scan.items.map(item => <li key={item.video}>
           <label className="folder-item">
@@ -277,6 +374,8 @@ export function ImportProjectFolder({ close, updated }: { close: () => void; upd
             <span>{item.status !== 'new' ? IMPORT_STATUS[item.status]
               : item.subtitles.length ? item.subtitles.map(languageName).join(' / ') : '无外挂字幕'}</span>
           </label>
+          {item.status === 'imported' && item.project_id && <button className="folder-item-prepare text-button" type="button"
+            disabled={pending} onClick={() => prepare(item.project_id!)}>预处理本片<Icon name="chevron" size={13}/></button>}
         </li>)}</ul>
       </div>}
       {progress.total > 0 && <div className="folder-progress" role="status">

@@ -3,6 +3,8 @@ import argparse
 import signal
 import time
 
+from fastapi import HTTPException
+
 from .store import data_dir, list_projects, read_project, mutate_project, now
 from .ai import run_batch, configuration
 from . import asr, studio, studio_drafts
@@ -16,16 +18,22 @@ def stop(*_):
     stopping = True
 
 
-def project_ids():
+def project_jobs():
     rows = list_projects(include_removed=True)
     if isinstance(rows, dict):
         rows = rows['projects']
-    return [p['project_id'] for p in rows]
+    for row in rows:
+        pid = row['project_id']
+        try:
+            yield pid, read_project(pid).get('jobs', [])
+        except HTTPException as error:
+            if error.status_code != 404:
+                raise
 
 
 def recover():
-    for pid in project_ids():
-        if not any(j['status'] == 'running' for j in read_project(pid).get('jobs', [])):
+    for pid, jobs in project_jobs():
+        if not any(j['status'] == 'running' for j in jobs):
             continue
         def update(p):
             for job in p.get('jobs', []):
@@ -68,13 +76,17 @@ def run(once=False):
         if not stopping:
             worked = studio_drafts.run_one(lambda: stopping) or worked
         if configuration()['ready']:
-            for pid in project_ids():
-                for job in read_project(pid).get('jobs', []):
+            for pid, jobs in project_jobs():
+                for job in jobs:
                     if stopping:
                         break
                     if job['status'] == 'queued':
-                        run_batch(pid, job['job_id'])
-                        worked = True
+                        try:
+                            run_batch(pid, job['job_id'])
+                            worked = True
+                        except HTTPException as error:
+                            if error.status_code != 404:
+                                raise
         if once:
             break
         if not worked:

@@ -347,10 +347,15 @@ def import_item(body: FolderItem):
     except OSError as error:
         raise HTTPException(422, '无法读取原视频，请检查文件权限后重新扫描。') from error
     timestamp = now()
+    collection = root
+    if root == path.parent and DATED_NAME.match(root.name) and any(
+        Path(folder['path']).resolve() == root.parent for folder in download_folders()
+    ):
+        collection = root.parent
     project = create_project({
         'project_id': pid, 'name': item['title'], 'schema_version': 1, 'document_revision': 1,
         'created_at': timestamp, 'updated_at': timestamp, 'target_language': 'zh-Hans', 'language': 'unknown',
-        'archive_source': {'date': item['date'], 'platform': item['platform']},
+        'archive_source': {'date': item['date'], 'platform': item['platform'], 'folder': str(collection)},
         'media': record, 'glossary_version': 0, 'glossary': [],
         'track': {'track_id': uid(), 'language': 'unknown', 'source_type': 'unknown', 'filename': '',
                   'media_id': record['media_id'], 'confidence': 'unverified'},

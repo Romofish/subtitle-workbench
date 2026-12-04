@@ -126,15 +126,17 @@ export function TranscriptionForm({controller, onSubmitted}: {controller: Contro
   </form>;
 }
 
-export function TranscriptionTasks({controller, onOpen, onShowAll, currentProjectId, opening, compact = false}: {
+export function TranscriptionTasks({controller, onOpen, onShowAll, currentProjectId, projectId, opening, compact = false}: {
   controller: Controller;
   onOpen: (projectId: string) => void;
   onShowAll?: () => void;
   currentProjectId?: string;
+  projectId?: string;
   opening?: boolean;
   compact?: boolean;
 }) {
-  const {tasks, pollError, error, cancelling} = controller;
+  const {pollError, error, cancelling} = controller;
+  const tasks = projectId ? controller.tasks.filter(task => (task.input_project_id || task.project_id) === projectId) : controller.tasks;
   const ordered = [...tasks].sort((a,b) => Number(active(b)) - Number(active(a)) || Date.parse(b.created_at) - Date.parse(a.created_at));
   const shown = compact ? ordered.filter(active).slice(0,1) : ordered;
   if (!shown.length) return null;

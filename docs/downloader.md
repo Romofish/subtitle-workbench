@@ -37,7 +37,7 @@ Mac 的终端入口是 `youtube_download.command`。
 
 [CH3+ 下载入口](../scripts/ch3_download.py)复用下方的节目归档、封面和字幕来源记录。默认归档到系统下载目录下的 `CH3Plus/`。用 `--output` 或 `CH3_DOWNLOAD_DIR` 可改保存位置。支持官网播放器正常提供的 ByteArk HLS 串流。会员视频需要可正常播放该节目的账号。登录发生在脚本打开的浏览器窗口内，脚本使用本次播放器取得的有效清单。
 
-Windows 双击仓库根目录的 [`ch3_download.cmd`](../ch3_download.cmd)，输入 `1` 下载《My Safe Zone》八集花絮，或粘贴一个或多个 CH3+ 视频页链接。首次打开时会为下载器准备独立的 Playwright 环境，使用已安装的 Chrome。遇到登录提示时，在弹出的 Chrome 窗口登录 3Plus，确认能播放后回到下载窗口按回车。后续使用同一份 CH3+ 浏览器资料，在登录仍有效时直接下载。
+Windows 双击仓库根目录的 [`ch3_download.cmd`](../ch3_download.cmd)，输入 `1` 下载《My Safe Zone》八集花絮，或粘贴一个或多个 CH3+ 视频页链接。首次打开时会为下载器准备独立的 Playwright 环境，使用已安装的 Chrome。下载器先复用浏览器会话。可在 Windows 终端运行 `.\ch3_download.cmd --set-login`，用隐藏输入把邮箱和密码保存到当前用户的 Windows 凭据管理器（`SubtitleWorkbench/CH3Plus`）。会话过期后，下载器会在官网表单尝试自动登录一次。网站要求验证或自动登录失败时，在弹出的窗口完成登录，确认能播放后回到下载窗口按回车。可用同一命令更新凭据，也可在 Windows 凭据管理器中删除该项。
 
 Windows 也可在 PowerShell 指定下载网址、预览或改用 Edge。
 

@@ -20,7 +20,7 @@ from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
-from app.platform_runtime import ProcessTree
+from app.platform_runtime import ProcessTree, backend_revision
 
 
 def main() -> int:
@@ -46,6 +46,8 @@ def main() -> int:
     os.environ["SUBTITLE_DATA_DIR"] = str(data_dir)
     logs_dir = data_dir / "logs"
     logs_dir.mkdir(parents=True, exist_ok=True)
+    instance = hashlib.sha256(os.fsencode(str(data_dir))).hexdigest()
+    revision = backend_revision()
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     for port in ([8765, 18765] if automatic_port and os.name == "nt" else [args.port]):
         try:
@@ -58,8 +60,11 @@ def main() -> int:
             try:
                 with opener.open(address + "/api/health", timeout=1) as response:
                     health = json.load(response)
-                instance = hashlib.sha256(os.fsencode(str(data_dir))).hexdigest()
                 if health.get("service") == "subtitle-workbench" and health.get("instance") == instance:
+                    if health.get("backend_revision") != revision:
+                        print(f"工作台后端需要重启：{address}。请关闭原启动窗口，再重新启动工作台。",
+                              file=sys.stderr, flush=True)
+                        return 1
                     print(f"工作台已在运行：{address}", flush=True)
                     if not args.no_open:
                         webbrowser.open(address)

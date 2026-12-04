@@ -16,8 +16,8 @@
 
 | 泰文原词 | 字幕写法 | 使用条件 |
 | --- | --- | --- |
-| ลลินา ชูเอ็ทท์ | Lena | 艺人本人。单独听到近似 Leena 的称呼时要结合上下文辨人。 |
-| ณัชชา เตชะมงคลาภิวัฒน์ | Miu | 艺人本人。访谈中对他人的称呼另按当句核对。 |
+| ลลินา ชูเอ็ทท์ | Lena | 艺人本人。单独听到近似 Leena 的称呼时要结合上下文辨人。两位艺人尚无官方统一中文全名时，片头／片尾姓名条只写 **Lena** 即可（不强行加音译中文全名）。 |
+| ณัชชา เตชะมงคลาภิวัฒน์ | Miu | 艺人本人。访谈中对他人的称呼另按当句核对。两位艺人尚无官方统一中文全名时，片头／片尾姓名条只写 **Miu** 即可（不强行加音译中文全名）。 |
 | ลูมี่ | Lumi | 已确认在谈玩偶角色时使用，实际发声者单独标记。 |
 
 ## 应援用色
@@ -128,8 +128,8 @@ Lena 在介绍 Gumber Bear 第二版的棕色服装时，也曾把棕色形容�
 | **พี่น่า、พิโจ้、พิฝรั่ง、มาดามลี（Madam Lee）**　／　**น้องหมิว、มิอุ、น้องหมวย／นุ้งหมวย、Lady M** | 前组见于对 Lena 的称呼，后组见于对 Miu 的称呼。先看是不是在叫她们。Miu 亲密称呼 Lena `พี่น่า` 时按[站子昵称写法](../subtitle-workflow.md#nickname-style)保留写作 **P'Na❤️**（工作人员称呼写 **P'Na**）；`มาดามลี`（Madam Lee，常与 Miu 的 Lady M 成对）是团队、Miu 与粉丝戏称 Lena 的常用绰号（取自 `มาดาม` + `Le`na），台北场 Vlog（`09:11`、`09:46`）出现 `มาดาม` 与 `มาดามลี` 呼应，可保留 **Madam Lee** 或按语境译「Madam／Lena 大小姐」并首现简注原词。其余日常对白写 Lena/Miu 或自然省略，泰文 `หมวย` 是对华裔女孩的俗称，也可作亲昵称呼，中文不据此补她的家世。 [ATIME 粉丝问答](https://atime.live/efm/efmfandomrecap/12832) · [3 台生日宣传帖镜像](https://www.nitter.gq/LenaMiu_CH3/status/2124113595135082660) · [3Plus 台北场 Vlog](https://www.youtube.com/watch?v=We4oiGF2Uz0) |
 | **แม่ ๆ、ลูกสาว、อุนยาย、หลาน** | 玩偶场景可译「妈妈们」「女儿」「外婆们」「孙辈／外孙女」，按说话视角与约定选择。粉丝对演员喊「妈妈」也可能是中文圈表达，不能仅看热评替换泰语台词。 [现场报道](https://www.daradaily.com/news/166085/read/) · [香港活动方宣传](https://www.sina.cn/media/7651168700) |
 | **1125／Destiny／命定** | 1125 指共同的生日月日。粉丝把校缘、同天生日、搭档经历串称「命定」。`เกิดวันเดียวกัน` 在这类活动里可译「生日在同一天」。回答 `เกิดวันอะไร` 时看上下文是否在问星期几。[EFM 命定段落](https://atime.live/efm/efmfandomrecap/12832) · [2026-11-19 生日大屏应援](https://www.sina.cn/news/detail/5366799656813138.html) |
-| **Safe Zone／安全区** | 先判断在提剧名、心理舒适感还是对某人的感受。谈剧写《我的避风港》或沿用任务约定，讲心情可写「让我安心的人／地方」等。英文 `my safe zone` 本身不决定主客体。 [3 台短访](https://www.youtube.com/watch?v=WdOVj3W1YeQ) · [Sweety High 双人问答](https://www.sweetyhigh.com/read/thai-actresses-lena-and-miu-my-safe-zone-interview-052826) |
-| **一搭、二搭、泰百** | 华语粉丝的作品标签。「泰百」在这里指泰国 GL 作品。一搭可检索《我的避风港》《我的避風港》《爱的港湾》及 My Safe Zone，二搭可检索《可以爱你吗》《可以爱吗》《能否相爱》及 Pls Love。以当次发行版本和交付的用名确定字幕标题。 [PopDaily](https://www.popdaily.com.tw/entertainment/1677308?fromPage.pageComponent=recommender-card&fromPage.pageName=article&fromPage.pageUrl=https%3A%2F%2Fwww.popdaily.com.tw%2Fforum%2Fkorea%2F1541898) · [B 站一搭用名](https://www.bilibili.com/video/BV1qVsRzbEdy/) · [B 站二搭用名](https://www.bilibili.com/video/BV17DYL6FEzY/) · [微博「能否相爱」用例](https://www.sina.cn/media/6320732047) |
+| **Safe Zone／安全区** | 先判断在提剧名、心理舒适感还是对某人的感受。谈剧时官方中文译名为《爱的港湾》（另见通行译名《我的避风港》或沿用任务约定），讲心情可写「让我安心的人／地方」等。英文 `my safe zone` 本身不决定主客体。 [3 台短访](https://www.youtube.com/watch?v=WdOVj3W1YeQ) · [Sweety High 双人问答](https://www.sweetyhigh.com/read/thai-actresses-lena-and-miu-my-safe-zone-interview-052826) |
+| **一搭、二搭、泰百** | 华语粉丝的作品标签。「泰百」在这里指泰国 GL 作品。一搭官方中文译名为《爱的港湾》（简称「爱港」，另可检索《我的避风港》《我的避風港》及 My Safe Zone）；二搭《รักได้ไหม Pls Love》站内剧名统一译为**《可以爱吗》**（另可检索《可以爱你吗》《能否相爱》及 Pls Love）。以当次发行版本和站内统一用名确定字幕标题。 [PopDaily](https://www.popdaily.com.tw/entertainment/1677308?fromPage.pageComponent=recommender-card&fromPage.pageName=article&fromPage.pageUrl=https%3A%2F%2Fwww.popdaily.com.tw%2Fforum%2Fkorea%2F1541898) · [B 站一搭用名](https://www.bilibili.com/video/BV1qVsRzbEdy/) · [B 站二搭用名](https://www.bilibili.com/video/BV17DYL6FEzY/) · [微博「能否相爱」用例](https://www.sina.cn/media/6320732047) |
 
 更多泰语词义见[แฟน、แฟนมีต 与网络用语](thai-chinese.md#internet)和[人称指代](thai-chinese.md#speech)。
 
@@ -152,3 +152,64 @@ Lena 在介绍 Gumber Bear 第二版的棕色服装时，也曾把棕色形容�
 工作稿记清谁对谁说、当时在做什么。节目游戏、戏内称谓和私下关系各按对应语境理解。ATIME 回顾记载了节目游戏 *LENA MIU 10 Minute Be My Love*，原片若出现类似环节，核对游戏提示、说话对象和前后反应后再判断语气。[ATIME 节目回顾](https://atime.live/efm/efmfandomrecap/12832)
 
 单期的生日、粉丝见面会和 Lumi 误听案例按原片版本保存，可在[《The Styler Show》复核记录](../cases/the-styler-show.md)查具体时码。
+
+## Studio 维护条目
+
+Lena 与 Miu 首次搭档主演的泰国 3 台剧集（2025），泰文原名 `รักสุดท้าย`，英文名 *My Safe Zone*。**官方中文译名为《爱的港湾》**（粉丝圈常简称「爱港」），中文圈亦常见《我的避风港》等检索译名。字幕及资料涉及该剧官方中文译名时，优先标注《爱的港湾》（保留官方英文原名 *My Safe Zone* 时按当次任务约定执行）。
+
+- **Pheem（ภีม）与 Parn（ป่าน）的亲密戏**　Lena 饰演 Pheem，Miu 饰演 Parn。站子译法（2026-11-30 用户确认）：金主 Pheem 很色，像主动、黏人又爱逗 Parn 的大狗狗／哈士奇。Love scene 用自然口语翻出她俩的调笑，听清谁先撩、谁接招或反撩，保留原声支持的玩笑、双关、停顿和亲昵分寸。角色比喻及「金主」留作译者语境，字幕按原话决定是否写出；演员现场口气及角色争执按当场语境处理。[3Plus 作品特辑](https://www.youtube.com/watch?v=flKr1EpaHjw) · [爱奇艺 EP.5 亲密戏片段](https://www.youtube.com/watch?v=TsjrQqUNXEc)
+
+- **Patcha／Prigkhing（炸妹）**　Patcha（พัชชา，演职员资料亦作 พัดชา／Phatcha）是 Parn 在 Paradise 俱乐部的同事和朋友，由 Prigkhing Sureeyares Yakares（พริกขิง สุรีย์ญะเรศ ยะคะเรศ）饰演。「炸妹」有华语粉丝用例，指演员。戏里人物写 Patcha，沙发聊天提演员写 Prigkhing；当前 Reaction 约 08:42 处提到角色，随后聊表演。[爱奇艺角色介绍](https://www.iq.com/wiki/zh_tw/article/3305424646300801_zh_tw_2026-11-09) · [泰文演职员表](https://entertainment.trueid.net/synopsis/xbOlpdQ0Ba2J) · [华语昵称用例](https://www.sina.cn/news/detail/5094084307584031.html)
+
+- **Techin（เตชิน）**　演员 Smith Paswitch Boorananut（สมิธ ภาสวิชญ์ บูรณนัติ）。EP.5 中 Pheem 因看到 Parn 与 Techin 在一起而误会她。Reaction 片末谈到 Techin 与 David 的剧中关系。[爱奇艺角色介绍](https://www.iq.com/wiki/zh_tw/article/3305424646300801_zh_tw_2026-11-09) · [爱奇艺演员资料](https://www.iq.com/actor-info/smith-paswitch-boorananut-3436979845313305?lang=th_th) · [EP.5 梗概](https://entertainment.trueid.net/synopsis/xbOlpdQ0Ba2J)
+
+- **David（เดวิด）**　演员 Sun Prachakorn Piyasakulkaew（ซัน ประชากร ปิยะสกุลแก้ว）。EP.5 中 Pheem 为刺激 Parn 亲了 David 的脸颊。Reaction 片末约 15:53–16:38 讨论 David 与 Techin 是一对，也区分了 Pheem 实际亲的是谁和玩笑里假设亲 Techin 的说法。[泰国三台演职员表](https://www.youtube.com/watch?v=EmeeeQ3L5Q4) · [演员资料](https://www.polyplus.co.th/actor/index_ma.html) · [爱奇艺 EP.5 片段](https://www.youtube.com/watch?v=26yB2G2MrEU)
+
+
+
+- **《แล้วเราจะได้รักกันไหม》（《那我们还能相爱吗》）**　《Pls Love》OST（原唱 Nadech & Yaya，Lena 与 Miu 翻唱）。全站统一歌词译法如下（仅译实唱句，跳段不补）：
+  - ทำไมไม่พูดดีๆ → 为何总是不好好说话
+  - ทำไมต้องแกล้งเธอให้ช้ำหัวใจ → 为何总要捉弄你令你心碎
+  - ทำไมต้องทำแบบนี้ → 为何总是要这样
+  - ทำไมไม่พูดตรงๆ / ทำไมต้องพูดตรงๆ → 为何不能直白说出口 / 为何偏要说得那样直白
+  - ทั้งที่ก็หลงรักเธอทั้งหัวใจ ไม่รู้เพราะอะไร → 明明全心沦陷爱着你 却不知为何
+  - อยากตบปากตัวเอง พูดจาอะไรไป → 真想掌自己嘴 到底说了些什么
+  - ทำให้เรื่องง่ายดายมันยากมันเย็นกว่าเดิม → 把原本简单的事 弄得愈发艰难
+  - ทั้งที่ในใจมันร้อง บอกว่ารัก → 明明心底一直在呐喊 诉说着我爱你
+  - แต่ฉันทำไมต้องเป็นคนแบบนี้ → 可我为何偏偏是这样的人
+  - มันไม่เข้าใจ → 连自己都不明白
+  - ปากกับใจเป็นอะไร → 嘴与心啊 究竟是怎么了
+  - ทำไมพูดไม่ตรงกันเลย → 为何话语总与心意相违
+  - แล้วเราจะได้รักกันไหม → 那我们还能相爱吗
+  - แค่คำว่ารักคำเดียว → 仅仅一句“我爱你”
+  - ทำไมตัวฉันต้องปากแข็งไม่เข้าใจ → 我为何偏要嘴硬 连自己都不懂
+  - เก็บไว้เพื่ออะไร → 藏在心里究竟为了什么
+  - ได้แต่โกรธตัวเอง ที่ทำเป็นเย็นชา → 只能气自己 装作如此冷漠（清唱 `โกรธตัวเอง ที่ทำเป็นเย็นชา` → `气自己 装作如此冷漠`）
+  - จะมีไหมสักวันที่ฉัน กล้าบอกคำๆ นี้ → 会不会有那么一天 我敢说出这句话
+  - ที่จริงฉันนั้นรัก รักเธอหมดใจ → 其实我真的爱你 全心全意爱着你（尾句 `รักเธอหมดใจ` → `全心全意爱着你`）- **Aom Phiyada（`อ้อม พิยดา`）**　演员、制片人，现名 `พิยดา จุฑารัตนกุล`，婚前姓 `อัครเศรณี`（父亲是演员、制片人 Pisarn Akarasenee），1975 年生。丈夫 Art Sara，女儿 **Nava（`น้องนาวา`）**。[Wikipedia](https://en.wikipedia.org/wiki/Phiyada_Chutharatkul)（条目本身标注缺少引用）。一篇 2025 年 5 月的报道标题称 Nava 13 岁，全文未能打开，年龄待核：[The Bangkok Insight](https://www.thebangkokinsight.com/news/lifestyle/entertainment/1494109/)。
+- **和 Miu 的关系**　Miu 父母多年的朋友。Miu 当面叫 `น้าอ้อม`，其他人叫 `พี่อ้อม`、`คุณอ้อม`。片中按辈分译，不写成工作人员或合作搭档。
+- **字幕写法**　`น้าอ้อม` 写「Aom姨」，`พี่อ้อม` 写「P'Aom」，`คุณอ้อม` 写「Khun Aom」，`น้องนาวา` 写「Nong Nava」。白字，不设专属色。
+- **2025-02-18 TikTok Live（[录像](https://www.youtube.com/watch?v=5Qbfjz8ZGXk)）**　Aom 穿灰色背心，是第四个入镜的人，约 01:40 入镜；14:59 Miu 说现场共 4 人。06:30 Miu 问「有谁认识 `น้าอ้อม พิยดา`」。06:47–06:49 两人说明 Aom 是 Miu 妈妈的朋友。11:12 Aom 说 `น้องนาวาอยู่บ้าน`（Nava 在家）。01:37「现在有 349 人在看 Aom姨」和 16:12「之前和 Nava 一起开过直播」都指向这场直播开在 Aom 的账号上，尚未核实。
+
+
+- **อาลิน / ลิน、เจน**　lore　LenaMiu　爱的港湾　อาลิน　ลิน　เจน
+
+- **2025 年，一搭《รักสุดท้าย My Safe Zone》**　person　LenaMiu　爱的港湾　2025　一搭　รักสุดท้าย　Safe　Zone
+
+- **Safe Zone／安全区**　slang　LenaMiu　Safe　Zone　安全区
+
+- **一搭、二搭、泰百**　slang　LenaMiu　一搭　二搭　泰百
+
+- **รักสุดท้าย My Safe Zone**　爱的港湾　term　LenaMiu　爱的港湾　รักสุดท้าย　My Safe Zone　My Safe Zone The Series　爱港　我的避风港　Lena 与 Miu 一搭剧集《รักสุดท้าย My Safe Zone》的官方中文译名为《爱的港湾》（简称「爱港」），中文圈亦见《我的避风港》。字幕需写中文剧名时优先用《爱的港湾》，沿用英文名 My Safe Zone 或既定合集名时按任务约定执行。
+
+- **ภีม（《Pls Love》亲密戏）**　Pheem　person　LenaMiu　Pls Love　ภีม　คุณภีม　Pheem　Peem　Phim　金主　大狗狗　哈士奇　《Pls Love》站子译法。Pheem 在 Parn 面前很色，是主动、黏人又爱逗她的大狗狗／哈士奇。亲密戏保留两人互撩、回嘴、带笑的停顿及原话支持的双关与亲昵分寸。角色比喻仅在原话说到时进入字幕。
+
+- **Patcha／Prigkhing**　Patcha　person　LenaMiu　Pls Love　พัชชา　พัดชา　Phatcha　Patcha　Prigkhing　พริกขิง　Sureeyares Yakares　炸妹　Patcha（พัชชา／พัดชา，另作 Phatcha）是 Parn 在 Paradise 的朋友。演员 Prigkhing Sureeyares Yakares（พริกขิง สุรีย์ญะเรศ ยะคะเรศ），华语粉丝称「炸妹」。按话轮区分角色与演员。
+
+- **เตชิน**　Techin　person　LenaMiu　Pls Love　เตชิน　คุณเตชิน　Techin　Smith Paswitch　ภาสวิชญ์ บูรณนัติ　Techin 由 Smith Paswitch Boorananut 饰演。EP.5 与 Parn 一起被 Pheem 误会的男人。约 15:53 之后演员谈 Techin 和 David，按当句核对两个人名。
+
+- **เดวิด**　David　person　LenaMiu　Pls Love　เดวิด　คุณเดวิด　David　Sun Prachakorn　ประชากร ปิยะสกุลแก้ว　David 由 Sun Prachakorn Piyasakulkaew 饰演。EP.5 被 Pheem 亲脸颊来气 Parn 的角色，和 Techin 是剧中一对。
+
+- **แล้วเราจะได้รักกันไหม**　那我们还能相爱吗　term　LenaMiu　Pls Love　OST歌词　แล้วเราจะได้รักกันไหม　那我们还能相爱吗　Pls Love OST　ทำไมไม่พูดดีๆ　ทั้งที่ในใจมันร้อง บอกว่ารัก　โกรธตัวเอง ที่ทำเป็นเย็นชา　《Pls Love》OST《แล้วเราจะได้รักกันไหม》（《那我们还能相爱吗》）全站统一歌词译法。清唱 โกรธตัวเอง ที่ทำเป็นเย็นชา 统一译作「气自己 装作如此冷漠」；ทั้งที่ในใจมันร้อง บอกว่ารัก →「明明心底一直在呐喊 诉说着我爱你」；ปากกับใจเป็นอะไร →「嘴与心啊 究竟是怎么了」；ทำไมพูดไม่ตรงกันเลย →「为何话语总与心意相违」；แล้วเราจะได้รักกันไหม →「那我们还能相爱吗」。仅译片中实际唱出或播放的句子。
+
+- **Aom Phiyada／อ้อม พิยดา；น้าอ้อม、พี่อ้อม、คุณอ้อม；女儿 Nava／น้องนาวา**　Aom　person　LenaMiu　Aom　Aom Phiyada　Phiyada　อ้อม　อ้อม พิยดา　น้าอ้อม　พี่อ้อม　คุณอ้อม　อาอ้อม　พิยดา จุฑารัตนกุล　พิยดา อัครเศรณี　Phiyada Chutharatkul　Phiyada Akkaraseranee　Nava　นาวา　น้องนาวา　Nong Nava　白字（Default），不设专属色　อ้อม（Aom）和 อ้อย（Aoy）音近。2025-02-18 TikTok Live 里 P'Aoy 是另一个人（10:39、13:16 有人叫 พี่อ้อย），不要并成 Aom。　Aom Phiyada：演员、制片人，Miu 父母多年好友，Miu 当面叫 น้าอ้อม（写 Aom姨）。女儿 Nava（น้องนาวา）。白字。

@@ -9,7 +9,7 @@ import tempfile
 import time
 import unittest
 
-from app.platform_runtime import ProcessTree, WorkerAlreadyRunning, worker_lock
+from app.platform_runtime import ProcessTree, WorkerAlreadyRunning, backend_revision, worker_lock
 
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -58,6 +58,18 @@ class PlatformRuntimeTests(unittest.TestCase):
                 return
             time.sleep(.05)
         self.fail("Timed out waiting for the test process")
+
+    def test_backend_revision_uses_python_paths_and_contents(self):
+        source = self.root / "studio.py"
+        source.write_text("value = 1", encoding="utf-8")
+        initial = backend_revision(self.root)
+        (self.root / "runtime.log").write_text("ignored", encoding="utf-8")
+        self.assertEqual(backend_revision(self.root), initial)
+        source.write_text("value = 2", encoding="utf-8")
+        self.assertNotEqual(backend_revision(self.root), initial)
+        source.write_text("value = 1", encoding="utf-8")
+        source.rename(self.root / "worker.py")
+        self.assertNotEqual(backend_revision(self.root), initial)
 
     def read_pids(self, marker):
         try:

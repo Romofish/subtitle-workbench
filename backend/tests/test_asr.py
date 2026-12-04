@@ -81,6 +81,52 @@ def test_real_extraction_mock_recognition_creates_separate_review_project(prepar
     assert exported.status_code == 200 and 'สวัสดี Hello' in exported.text
 
 
+def test_studio_cloud_asr_uses_saved_bailian_settings_and_marks_source(prepared, monkeypatch):
+    from app import studio, studio_mt, studio_qwen_asr
+
+    client, _, media, _ = prepared
+    base = 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1'
+    monkeypatch.setattr(studio_mt, 'credentials', lambda: ({'region': 'singapore'}, 'unit-test-key'))
+    if not studio.studio_audio.PYTHON.is_file():
+        pytest.importorskip('numpy')
+        monkeypatch.setattr(studio.studio_audio, 'PYTHON', Path(sys.executable))
+    calls = []
+
+    def filetrans(recording, api_base, key, *, stopped, stage):
+        assert (api_base, key) == (base, 'unit-test-key')
+        assert not stopped()
+        assert recording.suffix == '.flac' and recording.read_bytes().startswith(b'fLaC')
+        calls.append(recording)
+        stage('百炼正在听写泰语', 65)
+        return {'file_url': 'temporary-private-reference', 'transcripts': [
+            {'channel_id': 0, 'sentences': [
+                {'begin_time': 120, 'end_time': 720, 'text': 'สวัสดีค่ะ', 'words': []},
+            ]},
+        ]}
+
+    monkeypatch.setattr(studio_qwen_asr, 'transcribe', filetrans)
+    reply = client.post('/api/studio/sources/local',
+                        files={'file': ('test.wav', media.read_bytes(), 'audio/wav')})
+    assert reply.is_success, reply.text
+    sid = reply.json()['id']
+    task = client.post(f'/api/studio/sources/{sid}/analyze', json={
+        'audio_track': 0, 'asr_model': 'qwen_audio31', 'diarizer': 'manual', 'separation': 'mix',
+    })
+    assert task.status_code == 202, task.text
+    assert asr.run_one()
+    completed = asr.get_task(task.json()['task_id'])
+    assert completed['status'] == 'completed', completed
+    project = read_project(completed['project_id'])
+    assert len(calls) == 1 and not calls[0].exists()
+    assert project['track']['source_type'] == 'external_asr'
+    assert project['track']['asr']['model'] == studio_qwen_asr.MODEL
+    assert project['track']['asr']['local'] is False
+    segment, = project['segments']
+    assert (segment['start_ms'], segment['end_ms'], segment['source_text']) == (120, 720, 'สวัสดีค่ะ')
+    persisted = data_dir() / 'projects' / project['project_id'] / 'asr-result.json'
+    assert 'temporary-private-reference' not in persisted.read_text(encoding='utf-8')
+
+
 def test_cancel_queued_task_does_not_create_project(prepared):
     client = prepared[0]
     task = queue(prepared)

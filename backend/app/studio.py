@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 
 from . import asr, media, studio_audio, studio_source_captions as captions
-from .store import connect, create_project, data_dir, now, read_project, uid
+from .store import awaiting_archive_analysis, connect, create_project, data_dir, now, read_project, uid
 from .studio_official_refs import official_thai
 from .subtitles import live_segments, new_segment, refresh_risks, serialize
 
@@ -165,7 +165,7 @@ def run_download():
 
 class Options(BaseModel):
     preprocessing: Literal["original", "vocals"] = "original"
-    asr_model: Literal["whisper_th", "qwen", "qwen17", "typhoon"] = "whisper_th"
+    asr_model: Literal["whisper_th", "qwen", "qwen17", "typhoon", "qwen_audio31"] = "whisper_th"
     draft_provider: str = Field(default="off", max_length=105)
     diarizer: Literal["nemotron", "sherpa", "manual"] = "nemotron"
     separation: Literal["moss", "mix"] = "moss"
@@ -249,12 +249,36 @@ def confirm_caption(sid: str,cid: str,body: OfficialEvidence):
 
 
 def track_source(sid, track):
-    record = source(sid)
+    return check_track(source(sid), track)
+
+
+def check_track(record, track):
     if record["status"] != "ready" or not Path(record["_path"]).is_file():
         raise HTTPException(409, "素材尚未就绪或原文件已移走")
     if track not in [s["index"] for s in record["tracks"]]:
         raise HTTPException(422, "选定的音轨不存在")
     return record
+
+
+def archive_input(project):
+    original = project.get('media') or {}
+    if not project.get('archive_source') or not media.linked_media_available(original):
+        raise HTTPException(409, '找不到项目关联的同版原片。请在审阅页重新关联原片。')
+    streams = original.get('streams', [])
+    tracks = [stream for stream in streams if stream['codec_type'] == 'audio']
+    if not tracks or not original.get('duration_ms'):
+        raise HTTPException(422, '原片没有可用的音轨或时长，请检查下载文件。')
+    return dict(id=project['project_id'], title=project['name'], origin=project['archive_source']['platform'],
+                name=original['filename'], status='ready', duration_ms=original['duration_ms'],
+                tracks=tracks, video=any(s['codec_type'] == 'video' for s in streams),
+                _path=original['path'], sha256=original['sha256'], folder=str(Path(original['path']).parent),
+                default_audio_track=(original.get('selected_audio_track') if not awaiting_archive_analysis(project) else None))
+
+
+@router.get('/projects/{pid}/source')
+def project_source(pid: str):
+    project = read_project(pid)
+    return public(archive_input(project)) | {'awaiting_analysis': awaiting_archive_analysis(project)}
 
 
 @router.post("/sources/{sid}/caption-project",status_code=201)
@@ -305,6 +329,22 @@ def caption_project(sid: str,body: CaptionProject):
 @router.post("/sources/{sid}/analyze", status_code=202)
 def analyze(sid: str, body: Options):
     record = track_source(sid, body.audio_track)
+    check_analysis_settings(body)
+    refs,_=captions.snapshots(record,body.caption_ids) if body.caption_ids else ([],{})
+    return queue_analysis(record, body, refs=refs)
+
+
+@router.post('/projects/{pid}/source/analyze', status_code=202)
+def analyze_archive(pid: str, body: Options):
+    project = read_project(pid)
+    if not awaiting_archive_analysis(project):
+        raise HTTPException(409, '此项目已有字幕稿，可打开审阅。')
+    record = check_track(archive_input(project), body.audio_track)
+    check_analysis_settings(body)
+    return queue_analysis(record, body, input_project_id=pid)
+
+
+def check_analysis_settings(body: Options):
     if body.draft_provider != "off":
         from .studio_mt import status, enabled
         if not enabled(body.draft_provider):
@@ -314,15 +354,25 @@ def analyze(sid: str, body: Options):
     config = studio_audio.settings(body.asr_model, body.diarizer, body.separation, body.preprocessing)
     if not config["ready"]:
         raise HTTPException(503, "；".join(config["reasons"]))
-    refs,_=captions.snapshots(record,body.caption_ids) if body.caption_ids else ([],{})
+
+
+def queue_analysis(record, body, *, refs=(), input_project_id=None):
     task_id = uid()
     directory = data_dir() / "transcriptions" / task_id
-    directory.mkdir(parents=True)
-    if refs:
-        (directory/"reference-tracks.json").write_text(json.dumps(refs,ensure_ascii=False),encoding="utf-8")
-    opts = dict(body.model_dump(exclude={"audio_track"}), source_id=sid)
-    return asr.enqueue(Path(record["_path"]), record["sha256"], record["name"], record.get("title") or Path(record["name"]).stem,
-                       "th", body.audio_track, task_id, opts)
+    opts = body.model_dump(exclude={'audio_track'})
+    if input_project_id:
+        opts.pop('caption_ids')
+    else:
+        opts['source_id'] = record['id']
+    try:
+        directory.mkdir(parents=True)
+        if refs:
+            (directory/"reference-tracks.json").write_text(json.dumps(refs,ensure_ascii=False),encoding="utf-8")
+        return asr.enqueue(Path(record["_path"]), record["sha256"], record["name"], record.get("title") or Path(record["name"]).stem,
+                           "th", body.audio_track, task_id, opts, input_project_id=input_project_id)
+    except Exception:
+        shutil.rmtree(directory, ignore_errors=True)
+        raise
 
 
 def encode(args, target):
@@ -346,7 +396,15 @@ def temporary_response(make, name, mime):
 
 @router.get("/sources/{sid}/clip")
 def clip(sid: str, track: int, start_ms: int, end_ms: int):
-    record = track_source(sid, track)
+    return source_clip(track_source(sid, track), track, start_ms, end_ms)
+
+
+@router.get('/projects/{pid}/source/clip')
+def project_clip(pid: str, track: int, start_ms: int, end_ms: int):
+    return source_clip(check_track(archive_input(read_project(pid)), track), track, start_ms, end_ms)
+
+
+def source_clip(record, track, start_ms, end_ms):
     if not 0 <= start_ms < end_ms <= record["duration_ms"] or end_ms - start_ms > 180000:
         raise HTTPException(422, "切片应位于原片内，每片最长 180 秒")
     args = ["-ss", f"{start_ms/1000:.3f}", "-i", record["_path"], "-t", f"{(end_ms-start_ms)/1000:.3f}"]
@@ -360,7 +418,15 @@ def clip(sid: str, track: int, start_ms: int, end_ms: int):
 
 @router.get("/sources/{sid}/audio")
 def audio(sid: str, track: int):
-    record = track_source(sid, track)
+    return source_audio(track_source(sid, track), track)
+
+
+@router.get('/projects/{pid}/source/audio')
+def project_audio(pid: str, track: int):
+    return source_audio(check_track(archive_input(read_project(pid)), track), track)
+
+
+def source_audio(record, track):
     return temporary_response(lambda p: encode(["-i", record["_path"], "-map", f"0:{track}", "-c:a", "copy"], p),
                               f"audio-track-{track}.mka", "audio/x-matroska")
 

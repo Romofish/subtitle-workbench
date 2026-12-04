@@ -379,6 +379,8 @@ def export_package(pid, project, source, rows, chapters, options):
             except OSError:
                 if not destination.is_dir():
                     raise
+    from .project_removal import register_package
+    register_package(pid, destination)
     owned = [cue for ch in chapters for cue in ch["cues"] if cue["owned"]]
     return {"package_id": package_id, "path": str(destination), "parts": len(chapters), "cue_count": len(owned),
             "thai_count": sum(bool(c["source_text"]) for c in owned),

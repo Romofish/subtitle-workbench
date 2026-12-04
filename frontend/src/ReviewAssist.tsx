@@ -31,8 +31,8 @@ const errorMessage = (error:unknown) => error instanceof Error ? error.message :
 export const engines = {whisper_th:'Typhoon Whisper Large v3',qwen17:'千问 Qwen3-ASR 1.7B',qwen:'千问 Qwen3-ASR 0.6B',typhoon:'Typhoon RNN-T'};
 type Engine = keyof typeof engines;
 
-export function DraftSettings() {
-  return <ServiceSettings service="qwen" compact/>;
+export function DraftSettings({showModel = true}: {showModel?: boolean}) {
+  return <ServiceSettings service="qwen" compact showModel={showModel}/>;
 }
 
 export function useReviewDrafts(pid:string|undefined,revision:number|undefined,initial:string|undefined) {

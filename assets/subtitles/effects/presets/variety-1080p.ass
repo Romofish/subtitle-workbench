@@ -1,0 +1,33 @@
+﻿[Script Info]
+Title: 综艺花字预设 · 1080p
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+ScaledBorderAndShadow: yes
+WrapStyle: 2
+YCbCr Matrix: TV.709
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: FXPop,Microsoft YaHei,108,&H00CFBEFF,&H00CFBEFF,&H00503157,&H60000000,-1,0,0,0,100,100,2,0,1,5,0,5,20,20,20,1
+Style: FXQuestion,YouYuan,126,&H00FDF8F1,&H00FDF8F1,&H0074385E,&H58000000,-1,0,0,0,100,100,0,0,1,5,1,5,20,20,20,1
+Style: FXLaugh,STHupo,122,&H0084DEFF,&H0084DEFF,&H00402E58,&H58000000,0,0,0,0,100,100,0,0,1,6,2,5,20,20,20,1
+Style: FXBeat,SimHei,113,&H00D8FFE0,&H00D8FFE0,&H00614B29,&H60000000,-1,0,0,0,100,100,3,0,1,6,1,5,20,20,20,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Comment: 0,0:00:00.00,0:00:02.30,FXPop,01 双描边弹入,0,0,0,,两条对白共用文字、起止、锚点及运动。底层外描边，上层内描边。
+Dialogue: 3,0:00:00.16,0:00:02.30,FXPop,01 外描边,0,0,0,,{\pos(960,540)\frz-6\3c&HF9FAFF&\bord10\fscx40\fscy40\t(0,165,0.65,\fscx115\fscy113)\t(165,320,\fscx100\fscy100)\fad(0,160)}没感觉？！
+Dialogue: 4,0:00:00.16,0:00:02.30,FXPop,01 内描边,0,0,0,,{\pos(960,540)\frz-6\bord5\fscx40\fscy40\t(0,165,0.65,\fscx115\fscy113)\t(165,320,\fscx100\fscy100)\fad(0,160)}没感觉？！
+Comment: 0,0:00:02.50,0:00:04.70,FXQuestion,02 三连疑问,0,0,0,,三条独立入场，在实片按疑惑表情调整延迟。
+Dialogue: 3,0:00:02.54,0:00:04.70,FXQuestion,02 问号一,0,0,0,,{\move(810,574,810,530,0,200)\frz-13\fad(60,130)}？
+Dialogue: 3,0:00:02.67,0:00:04.70,FXQuestion,02 问号二,0,0,0,,{\move(955,545,955,484,0,200)\frz3\fs154\fad(60,130)}？
+Dialogue: 3,0:00:02.80,0:00:04.70,FXQuestion,02 问号三,0,0,0,,{\move(1115,570,1115,521,0,200)\frz18\fad(60,130)}？
+Comment: 0,0:00:04.90,0:00:07.10,FXLaugh,03 笑字蹦出,0,0,0,,长短对齐实际笑声，幅度和颜色按镜头调整。
+Dialogue: 3,0:00:04.94,0:00:07.00,FXLaugh,03 笑字一,0,0,0,,{\move(740,594,780,551,0,180)\frz-13\fscx65\fscy65\t(0,180,\fscx100\fscy100)\fad(55,170)}哈
+Dialogue: 3,0:00:05.09,0:00:07.10,FXLaugh,03 笑字二,0,0,0,,{\move(955,526,955,490,0,180)\frz4\fs146\fscx65\fscy65\t(0,180,\fscx100\fscy100)\fad(55,170)}哈
+Dialogue: 3,0:00:05.24,0:00:07.10,FXLaugh,03 笑字三,0,0,0,,{\move(1175,577,1135,538,0,180)\frz15\fscx65\fscy65\t(0,180,\fscx100\fscy100)\fad(55,170)}哈
+Comment: 0,0:00:07.30,0:00:09.65,FXBeat,04 重点侧滑,0,0,0,,文字与两颗矢量星星成组，需要简洁时可取文字单独使用。
+Dialogue: 3,0:00:07.37,0:00:09.65,FXBeat,04 重点字,0,0,0,,{\move(886,550,960,530,0,220)\frz-4\fad(120,170)}原来如此！
+Dialogue: 4,0:00:07.56,0:00:09.50,FXBeat,04 左星,0,0,0,,{\an7\pos(615,466)\p1\1c&H93EBFF&\3c&H675332&\bord3\fad(110,220)}m 24 0 b 27 15 33 20 48 24 b 33 28 27 32 24 48 b 21 32 15 28 0 24 b 15 20 21 15 24 0
+Dialogue: 4,0:00:07.68,0:00:09.50,FXBeat,04 右星,0,0,0,,{\an7\pos(1245,528)\p1\1c&HA3F3FF&\3c&H675332&\bord3\fad(110,220)}m 17 0 b 20 11 24 14 34 17 b 24 20 20 23 17 34 b 14 23 10 20 0 17 b 10 14 14 11 17 0

@@ -216,6 +216,8 @@ def make_special(pid:str,body:SpecialPack):
     with closing(connect()) as conn,conn:
         special_index(conn)
         conn.execute("INSERT INTO studio_special_packs VALUES (?,?,?)",(pid,pack_id,manifest_sha))
+    from .project_removal import register_package
+    register_package(pid, root/pack_id)
     from .store import mutate_project
     snapshot={**manifest,"items":[{k:v for k,v in r.items() if k!="prompt"} for r in manifest["items"]]}
     def record(p):

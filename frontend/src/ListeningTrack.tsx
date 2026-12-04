@@ -14,7 +14,7 @@ export function ListeningTrack({ video, project, cue }: {
   const base = '/api/studio/projects/' + project.project_id;
   const vocals = project.track.asr?.studio?.preprocessing === 'vocals';
   const ev = cue?.voice_evidence;
-  const stems = !!ev?.stem && ev.start_ms === cue?.start_ms && ev.end_ms === cue?.end_ms;
+  const stems = !!(ev?.stem || ev?.has_stems) && ev?.start_ms === cue?.start_ms && ev?.end_ms === cue?.end_ms;
   const isStem = stems && (choice === 'A' || choice === 'B');
   const selected = isStem || (choice === 'vocals' && vocals) ? choice : 'original';
   const start = isStem ? ev!.start_ms / 1000 : 0;

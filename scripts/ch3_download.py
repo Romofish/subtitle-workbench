@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import replace
+from getpass import getpass
 import json
 import os
 from pathlib import Path
@@ -12,11 +13,13 @@ import subprocess
 import sys
 from urllib.parse import urlsplit
 
+from ch3_credentials import read_login, save_login
 from downloader import (DownloadSettings, check_dependencies, download_video,
                         downloads_directory, print_private_download_error)
 
 
 ORIGIN = 'https://ch3plus.com'
+ACCOUNTS_ORIGIN = 'https://accounts.ch3plus.com'
 PREMIUM_HEADING = 'คอนเทนต์นี้รับชมได้เฉพาะ 3Plus Premium เท่านั้น'
 MY_SAFE_ZONE = {
     '259146': ('24 ตุลาคม', '2025/10/545323414268'),
@@ -69,6 +72,35 @@ def browser_profile(channel):
     return Path.home() / 'Library' / 'Application Support' / 'SubtitleWorkbench' / ('ch3plus-' + channel)
 
 
+def playback_after_saved_login(page, identifier, browser_error):
+    """Submit saved credentials once through the official account form."""
+    try:
+        login = read_login()
+    except (OSError, UnicodeError):
+        return None
+    current = urlsplit(page.url)
+    if login is None or (current.scheme, current.netloc, current.path) != ('https', 'ch3plus.com', f'/v/{identifier}'):
+        return None
+    try:
+        page.locator('.register > a:visible, .svod-login > a:visible').first.click(timeout=6000)
+        account_iframe = page.locator(f'iframe[src^="{ACCOUNTS_ORIGIN}/authorize"]:visible')
+        form = account_iframe.content_frame.locator('.login-password-form')
+        password = form.locator('input[name="password"][type="password"]')
+        password.wait_for(timeout=15000)
+        if password.evaluate('() => location.origin + location.pathname') != f'{ACCOUNTS_ORIGIN}/login':
+            return None
+        username = form.locator('input[name="username"]')
+        submit = form.get_by_role('button', name=re.compile(r'^(?:เข้าสู่ระบบ|log\s?in|sign\s?in)$', re.I))
+        print('[登录] 正在使用本机保存的 CH3+ 登录信息。', flush=True)
+        username.fill(login[0], timeout=4000)
+        password.fill(login[1], timeout=4000)
+        submit.click(timeout=4000)
+        account_iframe.wait_for(state='hidden', timeout=16000)
+        return capture_playback(page, identifier, browser_error)
+    except (browser_error, LoginRequired):
+        return None
+
+
 def authorized_rows(identifiers, channel):
     """Let the viewer sign in normally and observe only successful playlist responses."""
     try:
@@ -87,22 +119,28 @@ def authorized_rows(identifiers, channel):
         try:
             page = context.pages[0] if context.pages else context.new_page()
             prompted_for_login = False
+            attempted_saved_login = False
             for identifier in identifiers:
                 try:
                     try:
                         playback = capture_playback(page, identifier, Error)
                     except LoginRequired:
-                        if prompted_for_login:
-                            raise
-                        prompted_for_login = True
-                        print('[登录] 请在弹出的 Chrome/Edge 中登录 CH3+，确认会员视频可播放。', flush=True)
-                        if os.environ.get("STUDIO_CH3_LOGIN") == "1":
-                            page.wait_for_function(
-                                "() => Array.from(document.querySelectorAll('video')).some(v => v.readyState >= 2 && !v.paused)",
-                                timeout=300000)
-                        else:
-                            input('登录后回到下载窗口按回车继续，或按 Ctrl+C 退出。')
-                        playback = capture_playback(page, identifier, Error)
+                        playback = None
+                        if not attempted_saved_login:
+                            attempted_saved_login = True
+                            playback = playback_after_saved_login(page, identifier, Error)
+                        if playback is None:
+                            if prompted_for_login:
+                                raise
+                            prompted_for_login = True
+                            print('[登录] 请在弹出的 Chrome/Edge 中登录 CH3+，确认会员视频可播放。', flush=True)
+                            if os.environ.get("STUDIO_CH3_LOGIN") == "1":
+                                page.wait_for_function(
+                                    "() => Array.from(document.querySelectorAll('video')).some(v => v.readyState >= 2 && !v.paused)",
+                                    timeout=300000)
+                            else:
+                                input('登录后回到下载窗口按回车继续，或按 Ctrl+C 退出。')
+                            playback = capture_playback(page, identifier, Error)
                     page.goto('about:blank')
                 except LoginRequired:
                     print(f'[CH3+] 当前账号无法播放 {ORIGIN}/v/{identifier}，请检查 3Plus Premium 权限。',
@@ -218,10 +256,23 @@ def main(argv=None):
     source.add_argument('--my-safe-zone', action='store_true', help='登录后依次归档 My Safe Zone 花絮 EP.1–8')
     source.add_argument('--url', type=page_identifier, nargs='+', help='一个或多个 CH3+ 视频页')
     source.add_argument('--playback-stdin', action='store_true', help='从标准输入逐行读取已授权的播放记录')
+    source.add_argument('--set-login', action='store_true', help='在 Windows 凭据管理器保存 CH3+ 登录信息')
     parser.add_argument('--output', type=Path, help='归档根目录，默认下载文件夹下的 CH3Plus')
     parser.add_argument('--browser', choices=('chrome', 'msedge'), default='chrome', help='登录用的本机浏览器')
     parser.add_argument('--simulate', action='store_true', help='仅读取格式与预览目录')
     args = parser.parse_args(argv)
+    if args.set_login:
+        if os.name != 'nt' or not sys.stdin.isatty():
+            parser.error('请在 Windows 终端中交互运行 --set-login。')
+        username = getpass('CH3+ 账号：').strip()
+        password = getpass('CH3+ 密码：')
+        try:
+            save_login(username, password)
+        except (OSError, ValueError):
+            print('[CH3+] 保存登录信息失败，请检查账号、密码与 Windows 凭据管理器。', file=sys.stderr)
+            return 1
+        print('[CH3+] 已保存登录信息。')
+        return 0
     if args.list_my_safe_zone:
         for identifier in MY_SAFE_ZONE:
             data = programme_metadata(identifier)

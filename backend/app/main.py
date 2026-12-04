@@ -24,12 +24,15 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .studio_caption_origin import SourceType, check_origin, edition_hash, preserve_imported_track, router as caption_origin_router
 from . import media as media_utils
 from . import asr
+from .platform_runtime import backend_revision
 from .project_folders import router as project_folders_router
+from .project_removal import recover_removals, remove_project_permanently
 from .store import ANNOTATION_DEFAULTS, Conflict, check_revision, consistent_backup, create_project, data_dir, list_projects, mutate_project, now, read_project, segment, set_project_removed, uid
 from .subtitles import live_segments, new_segment, parse_subtitles, refresh_risks, serialize
 
 @asynccontextmanager
 async def lifespan(_app):
+    recover_removals()
     for summary in list_projects(include_removed=True):
         preview = (summary.get('media') or {}).get('preview') or {}
         if preview.get('status') in ('queued', 'running'):
@@ -41,6 +44,7 @@ async def lifespan(_app):
     yield
 
 
+BACKEND_REVISION = backend_revision()
 app = FastAPI(title='Subtitle Workbench', version='0.1.0', lifespan=lifespan)
 ALLOWED_ORIGINS = ['http://127.0.0.1:5173', 'http://localhost:5173', 'http://127.0.0.1:8765', 'http://localhost:8765']
 try:
@@ -51,6 +55,8 @@ except ValueError:
     pass
 app.add_middleware(CORSMiddleware, allow_origins=ALLOWED_ORIGINS, allow_credentials=False, allow_methods=['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'], allow_headers=['Content-Type'])
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=['127.0.0.1', 'localhost', '[::1]', 'testserver'])
+project_requests: dict[str, int] = {}
+project_route = re.compile(r'^/api/(?:studio/)?projects/([^/]+)(?:/|$)')
 
 
 @app.middleware('http')
@@ -58,7 +64,23 @@ async def local_origin_only(request: Request, call_next):
     origin = request.headers.get('origin')
     if request.url.path.startswith('/api') and origin and origin not in ALLOWED_ORIGINS:
         return JSONResponse({'detail': 'This local service only accepts the workbench origin.'}, status_code=403)
-    response = await call_next(request)
+    route = project_route.match(request.url.path)
+    if route:
+        pid = route[1]
+        active = project_requests.get(pid, 0)
+        deleting = request.method == 'DELETE' and request.url.path.rstrip('/') == f'/api/projects/{pid}'
+        if active < 0 or (deleting and active):
+            return JSONResponse({'detail': '项目正在处理其他请求，请稍后重试。'}, status_code=409)
+        project_requests[pid] = -1 if deleting else active + 1
+        try:
+            response = await call_next(request)
+        finally:
+            if project_requests[pid] <= 1:
+                project_requests.pop(pid)
+            else:
+                project_requests[pid] -= 1
+    else:
+        response = await call_next(request)
     response.headers['X-Content-Type-Options'] = 'nosniff'
     return response
 
@@ -164,6 +186,7 @@ def attachment(data: bytes, filename: str, media_type: str) -> Response:
 @app.get('/api/health')
 def health():
     return {'status': 'ok', 'service': 'subtitle-workbench', 'version': '0.1.0',
+            'backend_revision': BACKEND_REVISION,
             'instance': hashlib.sha256(os.fsencode(str(data_dir()))).hexdigest(),
             'ffmpeg': bool(shutil.which('ffmpeg')), 'ffprobe': bool(shutil.which('ffprobe'))}
 
@@ -183,6 +206,11 @@ class ProjectVisibility(BaseModel):
 @app.put('/api/projects/{pid}/visibility', status_code=204)
 def project_visibility(pid: str, body: ProjectVisibility):
     set_project_removed(pid, body.removed)
+
+
+@app.delete('/api/projects/{pid}')
+def delete_project(pid: str):
+    return {'cleanup_pending': not remove_project_permanently(pid)}
 
 
 @app.get('/api/asr/status')
@@ -617,6 +645,8 @@ def export_project(pid: str, format: str = 'srt', mode: str = 'bilingual', bundl
 def portable(project: dict) -> dict:
     from .studio_drafts import portable_drafts
     output = copy.deepcopy(project)
+    if output.get('archive_source'):
+        output['archive_source'].pop('folder', None)
     drafts = portable_drafts(project['project_id'])
     if any(drafts.values()):
         output['studio_draft_archive'] = drafts

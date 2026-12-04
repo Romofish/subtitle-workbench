@@ -16,7 +16,7 @@ import { ListeningTrack } from './ListeningTrack';
 import { CaptionLibrary, CaptionOriginFields, captionSummary, sourceLabels } from './CaptionSources';
 import { CueReferences } from './CueReferences';
 import { TranscriptionForm, TranscriptionTasks, useTranscriptions } from './Asr';
-import { ArchiveReferences, ImportProjectFolder, ProjectLibrary } from './ProjectLibrary';
+import { ArchiveReferences, ImportProjectFolder, ProjectLibrary, ProjectSidebar } from './ProjectLibrary';
 import { SpeakerChips, SubtitleList, speakerOptions } from './SubtitleList';
 import type { BatchFields } from './SubtitleList';
 
@@ -48,6 +48,8 @@ export default function App() {
   const transcription=useTranscriptions();
   const [view, setView] = useState<WorkspaceView>(() => viewFromPath() ||
     (sessionStorage.getItem('subtitle:workspace-view') === 'library' ? 'library' : 'intake'));
+  const [sourceLibrary, setSourceLibrary] = useState(false);
+  const archiveProject = !sourceLibrary && project?.archive_source ? project : undefined;
   const intake = view !== 'review';
   const completedTranscriptions=transcription.tasks.filter(t=>t.status==='completed'&&t.project_id).map(t=>t.project_id).sort().join(',');
   useEffect(()=>{if(completedTranscriptions)void refreshList().catch(()=>{});},[completedTranscriptions]);
@@ -55,7 +57,7 @@ export default function App() {
   const [loading, setLoading] = useState(true); const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState(''); const [filter, setFilter] = useState('all'); const [group, setGroup] = useState('');
   const [lastBatch, setLastBatch] = useState('');
-  const [navCollapsed, setNavCollapsed] = useState(() => localStorage.getItem('subtitle:nav-collapsed') !== '0');
+  const [navCollapsed, setNavCollapsed] = useState(() => localStorage.getItem('subtitle:nav-collapsed') === '1');
   const [speakerPanelOpen, setSpeakerPanelOpen] = useState(() => localStorage.getItem('subtitle:speaker-panel') !== '0');
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [aiStatus, setAiStatus] = useState<any>(null); const [aiPreview, setAiPreview] = useState<any>(null);
@@ -73,11 +75,11 @@ export default function App() {
   const setSave = (status: SaveStatus) => {saveStatusRef.current = status; setSaveStatus(status);};
   const putProject = (p: Project) => {projectRef.current = p; setProject(p);};
   const putDraft = (d: Draft) => {draftRef.current = d; setDraft(d);};
-  const live = useMemo(() => (project?.segments || []).filter(s => !s.deleted).sort((a,b) => a.start_ms - b.start_ms), [project]);
+  const live = useMemo(() => (project?.segments || []).filter(s => !s.deleted).sort((a,b) =>
+    a.start_ms - b.start_ms || a.end_ms - b.end_ms || (a.segment_id < b.segment_id ? -1 : Number(a.segment_id > b.segment_id))), [project]);
   const playingSegments = useMemo(() => live.filter(s => Number.isFinite(s.start_ms) && Number.isFinite(s.end_ms) && s.start_ms >= 0 && s.end_ms > s.start_ms && playhead >= s.start_ms && playhead < s.end_ms), [live,playhead]);
   const indexById=useMemo(()=>new Map(live.map((s,i)=>[s.segment_id,i])),[live]);
   const current = live.find(s => s.segment_id === selectedId);
-  const recentProjects = projects.filter(p => !p.removed_at).slice(0, 8);
   const referenceOnly = !!project && !live.length && (!!project.archive_source || !!project.reference_tracks?.length);
   const currentIndex = live.findIndex(s => s.segment_id === selectedId);
   const voiceNames = useMemo(() => {
@@ -97,10 +99,10 @@ export default function App() {
   const thaiDrafts = !!project && (sourceLanguage ? ['th','tha'].includes(sourceLanguage) : isStudio) &&
     (isStudio || ['official','human_import','platform_regular','platform_auto','external_asr','local_asr'].includes(project.track.source_type));
   const glosses = useReviewDrafts(thaiDrafts && !intake ? project?.project_id : undefined, project?.document_revision, project?.track.asr?.studio?.draft_provider);
-  useEffect(()=>{
-    if(project && !intake && selectedId) sessionStorage.setItem('subtitle:cue:'+project.project_id,selectedId);
   const hasVoiceGroups = useMemo(() => live.some(cue => cue.voice_evidence?.candidates.length), [live]);
   const speakerDrafts = useDraftSpeakers(hasVoiceGroups && !intake ? project?.project_id : undefined, project?.document_revision);
+  useEffect(()=>{
+    if(project && !intake && selectedId) sessionStorage.setItem('subtitle:cue:'+project.project_id,selectedId);
   },[project?.project_id,intake,selectedId]);
   const reviewed = live.filter(s => s.review_status === 'reviewed').length;
   const needsReview = live.filter(s => s.review_status === 'needs_review').length;
@@ -136,9 +138,10 @@ export default function App() {
     setView(next);
     if (path === '/') sessionStorage.setItem('subtitle:workspace-view', next);
   }
-  async function navigate(next: WorkspaceView) {
+  async function navigate(next: WorkspaceView, sourceLibrary = false) {
     if (!await save()) return;
     video.current?.pause();
+    if (next === 'intake') setSourceLibrary(sourceLibrary);
     showView(next);
   }
   async function updateProjectLibrary(removedId?: string) {
@@ -160,7 +163,7 @@ export default function App() {
     selectedRef.current = chosen?.segment_id || ''; setSelectedId(selectedRef.current);
     putDraft(next); savedDraft.current = next; setSave('saved');
   }
-  async function loadProject(id: string, show = true) {
+  async function loadProject(id: string, show: boolean | 'intake' | 'review' = true) {
     if (!await save()) return;
     const epoch=++loadEpoch.current;setBusy(true); setError('');
     try {
@@ -168,19 +171,24 @@ export default function App() {
       const player = video.current;
       if (player) {player.pause(); if (player.readyState) player.currentTime=0;}
       setLoop(false); putProject(p);
-      if (show) showView('review');
+      if (show) {
+        setSourceLibrary(false);
+        const awaitingAnalysis = p.archive_source && p.track.source_type === 'unknown' && !p.segments.length;
+        showView(show === true ? (awaitingAnalysis ? 'intake' : 'review') : show);
+      }
       selectDraft(p,sessionStorage.getItem('subtitle:cue:'+id)||undefined);
       setChecked(new Set()); setGroup(''); setLastBatch(''); setMediaError(''); setUsePreview(false); setPlaying(false); setPlayhead(0); localStorage.setItem('subtitle:last-project', id);
+      return true;
     }
     catch (e) { showError(e); } finally { setBusy(false); }
   }
   function showError(e: unknown) {setError(e instanceof Error ? e.message : String(e));}
   useEffect(() => {
     let active = true;
-    Promise.allSettled([refreshList(),api('/ai/status')]).then(results => {
+    Promise.allSettled([refreshList(),api('/ai/status')]).then(async results => {
       if (!active) return;
       const [ps,ai] = results;
-      if (ps.status === 'fulfilled') {const last = localStorage.getItem('subtitle:last-project'); if (last && ps.value.some(p => p.project_id === last && !p.removed_at)) void loadProject(last, !viewFromPath() && !['intake','library'].includes(sessionStorage.getItem('subtitle:workspace-view') || ''));}
+      if (ps.status === 'fulfilled') {const last = localStorage.getItem('subtitle:last-project'); if (last && ps.value.some(p => p.project_id === last && !p.removed_at)) await loadProject(last, !viewFromPath() && !['intake','library'].includes(sessionStorage.getItem('subtitle:workspace-view') || ''));}
       else setError('本地服务未连接。请通过工作台启动脚本启动后重试。');
       if (ai.status === 'fulfilled') setAiStatus(ai.value);
       setLoading(false);
@@ -358,14 +366,6 @@ export default function App() {
     } finally {setBusy(false);}
   }
   async function undoBatch() {if (lastBatch && await mutate('/undo',{transaction_id:lastBatch})) {setLastBatch(''); setNotice('已撤销上次批量修改');}}
-  function assignSpeaker(name: string) {
-    if (checked.size) void applyBatch({speaker:name}, false);
-    else if (current) edit({speaker:name});
-  }
-  async function markReviewed() {if (!current || !await save()) return; edit({review_status:'reviewed'}); if (await save()) setNotice('当前字幕已标记为已审阅');}
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      const target = e.target as HTMLElement; const typing = ['INPUT','TEXTAREA','SELECT'].includes(target.tagName) || target.isContentEditable;
   async function applySpeakerDraft(pid: string, body: DraftSpeakerAssignment) {
     if (!await save() || projectRef.current?.project_id !== pid) return;
     if (projectRef.current.document_revision !== body.base_document_revision) {
@@ -383,6 +383,14 @@ export default function App() {
       return result.applied;
     } finally {setBusy(false);}
   }
+  function assignSpeaker(name: string) {
+    if (checked.size) void applyBatch({speaker:name}, false);
+    else if (current) edit({speaker:name});
+  }
+  async function markReviewed() {if (!current || !await save()) return; edit({review_status:'reviewed'}); if (await save()) setNotice('当前字幕已标记为已审阅');}
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const target = e.target as HTMLElement; const typing = ['INPUT','TEXTAREA','SELECT'].includes(target.tagName) || target.isContentEditable;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {e.preventDefault(); void save(); return;}
       if (intake || dialog || typing || e.altKey) return;
       if (e.code === 'Space') {e.preventDefault(); playCurrent();}
@@ -470,8 +478,8 @@ export default function App() {
       <a className="brand" href="#" onClick={e=>e.preventDefault()}><span className="brand-symbol"><i/><i/><i/><i/></span><span>字幕工作台</span></a>
       <button className="new-project" title="素材与预处理" disabled={busy} onClick={()=>void navigate('intake')}><Icon name="folder"/>素材与预处理</button>
       <button className="new-project library-link" title="项目库" aria-current={view==='library'?'page':undefined} disabled={busy} onClick={()=>void navigate('library')}><Icon name="subtitle"/>项目库 <span>{projects.filter(p=>!p.removed_at).length}</span></button>
-      <div className="sidebar-label">最近项目</div>
-      <nav className="project-nav" aria-label="最近项目">{recentProjects.map(p=><button key={p.project_id} title={p.name} className={`project-item ${project?.project_id===p.project_id?'active':''}`} onClick={()=>void loadProject(p.project_id)} disabled={busy}><Icon name="subtitle"/><span>{p.name}<small>{p.segment_count ? p.reviewed_count + ' / ' + p.segment_count + ' 已审阅' : p.reference_count ? p.reference_count + ' 条参考轨' : '暂无字幕'}</small></span>{project?.project_id===p.project_id&&<i/>}</button>)}{!recentProjects.length&&<p className="sidebar-empty">暂无项目</p>}</nav>
+      <div className="sidebar-label">项目目录</div>
+      <ProjectSidebar projects={projects} active={project?.project_id} busy={busy} open={id=>void loadProject(id)}/>
       <div className="sidebar-tools"><button title="本地语音识别" onClick={openTranscriptionCenter}><Icon name="sound"/>本地语音识别{transcription.tasks.some(t=>t.status==='queued'||t.status==='running')&&<span className="tiny-dot green"/>}</button><button title="恢复项目包" onClick={()=>setDialog('restore')}><Icon name="upload"/>恢复项目包</button><button title="知识与术语" disabled={busy} aria-current={view==='knowledge'?'page':undefined} onClick={()=>void navigate('knowledge')}><Icon name="book"/>知识与术语{project&&<span>v{project.glossary_version}</span>}</button><button title="模型与 Dot 巡查" onClick={()=>setDialog('watch')}><Icon name="history"/>模型与 Dot 巡查</button><button title="服务与设置" aria-current={view==='settings'?'page':undefined} disabled={busy} onClick={()=>void navigate('settings')}><Icon name="settings"/>服务与设置</button>{view==='review'&&<button className="nav-toggle" title={railNav?'展开侧栏':'收起侧栏'} aria-expanded={!railNav} onClick={()=>{const next=!navCollapsed;setNavCollapsed(next);localStorage.setItem('subtitle:nav-collapsed',next?'1':'0');}}><Icon name={railNav?'chevron':'prev'}/>{railNav?'展开侧栏':'收起侧栏'}</button>}</div>
 
     </aside>
@@ -490,7 +498,12 @@ export default function App() {
             openKnowledge={event=>{if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();void navigate('knowledge');}}
             backup={()=>void download('/backup','subtitle-workbench-backup.sqlite')}/>:
           view==='knowledge'?<KnowledgeGlossary project={project} onProject={updatedProject} openProjects={()=>void navigate('library')}/>:
-          view==='library'?null:intake||!project?<StudioIntake controller={transcription} open={id=>void loadProject(id)} importSubs={()=>{setImportMode('subtitle');setDialog('import');}}/>:<>
+          view==='library'?null:intake||!project?<StudioIntake key={archiveProject?.project_id||'sources'} project={archiveProject}
+            controller={transcription} open={id=>void loadProject(id,'review')} openLibrary={()=>void navigate('intake',true)}
+            openReview={()=>{if(archiveProject) void loadProject(archiveProject.project_id,'review');}}
+            importSubs={()=>{setImportMode('subtitle');setDialog('import');}}/>:<>
+          {referenceOnly && project.media && <div className="archive-preprocess-entry"><button className="primary" disabled={busy}
+            onClick={()=>void navigate('intake')}><Icon name="sound"/>预处理本片</button></div>}
           <div className="project-heading"><div><h1>{project.name}</h1><div className="project-meta"><span>{referenceOnly?(project.archive_source?.platform||'本地素材'):project.language==='unknown'?'语言待确认':project.language.toUpperCase()}{!referenceOnly&&<> <span className="arrow">→</span> 简体中文</>}</span><i/><span>{referenceOnly?(project.archive_source?.date||'参考轨'):sourceLabels[project.track?.source_type]||project.track?.source_type||'来源未知'}</span><i/><span>{captionSummary(project)}</span><i/><span>{referenceOnly?project.reference_tracks.length+' 条参考轨':live.length+' 条字幕'}</span></div></div><div className="heading-actions"><div className={`save-indicator ${saveStatus}`} role="status">{saveStatus==='saving'?<span className="spinner small"/>:<Icon name={saveStatus==='saved'?'check':saveStatus==='dirty'?'clock':'alert'} size={14}/>}{{saved:'所有更改已保存',dirty:'等待保存',saving:'正在保存…',error:'保存未完成',conflict:'版本冲突'}[saveStatus]}<small>v{project.document_revision}</small></div> {project.track.asr?.studio&&<button className="primary" disabled={busy} onClick={async()=>{if(!await save())return;const rows=projectRef.current?.segments.filter(s=>!s.deleted)||[];const pending=rows.filter(s=>s.review_status!=='reviewed'||!s.speaker.trim());if(pending.length){setError('还有 '+pending.length+' 条需要确认说话人和审阅状态。无法辨认时可标为「未确认」。');return;} window.location.href='/api/studio/projects/'+project.project_id+'/handoff';}}><Icon name="download"/>翻译交接包</button>}{thaiDrafts&&project.media&&<button onClick={()=>setDialog('gemini')}><Icon name="folder"/>Gemini 精翻与切片</button>}{thaiDrafts&&<button onClick={async()=>{if(await save())setDialog('review');}}>三稿与特别审查</button>}{!referenceOnly&&<button onClick={()=>setDialog('export')} disabled={busy}><Icon name="download"/>导出字幕</button>}</div></div>
           {thaiDrafts&&<DraftBar key={project.project_id} controller={glosses} save={save} openSettings={()=>void navigate('settings')}/>}
           <section className={`review-grid ${referenceOnly?'reference-only':''} ${speakerPanelOpen?'':'speaker-collapsed'}`}>
@@ -527,7 +540,11 @@ export default function App() {
       </div>
     </main>
     {notice&&<div className="toast" role="status"><Icon name="check" size={16}/>{notice}</div>}
-    {dialog==='folder-import'&&<ImportProjectFolder close={close} updated={updateProjectLibrary}/>}
+    {dialog==='folder-import'&&<ImportProjectFolder close={close} updated={async id=>{
+      await updateProjectLibrary();
+      if (id) { setSourceLibrary(false); await loadProject(id, false); }
+    }}
+      prepare={id=>void loadProject(id,'intake').then(opened=>{if(opened) close();})}/>}
     {dialog&&dialog!=='folder-import'&&<Modal title={{review:'三稿与特别审查',gemini:'Gemini 精翻与切片',watch:'模型与 Dot 巡查',import:'创建字幕项目',shortcuts:'键盘快捷键',split:'拆分当前字幕',merge:'与下一条合并',export:'导出与交付',history:'修订记录',ai:'确认翻译请求',restore:'恢复项目包',relink:'重新关联媒体',reimport:'外部字幕回导'}[dialog]} close={close} wide={['split','merge','history','ai','reimport','gemini','watch','review','export'].includes(dialog)}>
       {error&&<div className="modal-error" role="alert"><Icon name="alert" size={15}/>{error}</div>}
       {dialog==='import'&&<><div className="import-tabs" role="tablist" aria-label="创建项目方式"><button type="button" role="tab" aria-selected={importMode==='subtitle'} className={importMode==='subtitle'?'active':''} onClick={()=>setImportMode('subtitle')}><Icon name="subtitle" size={16}/>已有字幕</button><button type="button" role="tab" aria-selected={importMode==='transcribe'} className={importMode==='transcribe'?'active':''} onClick={()=>{setImportMode('transcribe');void transcription.refresh();}}><Icon name="sound" size={16}/>从视频识别</button></div>{importMode==='subtitle'?<form onSubmit={importProject}><p className="modal-intro">导入原语字幕，可同时关联视频或音频。</p><details className="import-guidance"><summary>没有原语字幕，或只有机翻字幕？</summary><p>没有字幕：选择「从视频识别」。机翻字幕可在项目中通过「外部字幕回导」加入参考轨。</p><p>也可使用 Subtitle Edit 的 Video → Speech to text，导出 UTF-8 SRT，再选择「外部语音识别」来源导入。</p></details><label className="form-field">项目名称<input name="name" placeholder="输入项目名称" maxLength={160}/></label><label className="file-picker"><Icon name="upload" size={25}/><strong>原语字幕 <span>必选</span></strong><span>SRT / VTT</span><input name="subtitle" type="file" accept=".srt,.vtt" required/></label><label className="form-field">视频或音频 <span className="muted">可选</span><input name="media" type="file" accept="video/*,audio/*,.mkv,.mov,.mp4,.mp3,.wav,.m4a"/></label><div className="form-grid"><label className="form-field">字幕语言<select name="language" defaultValue="unknown"><option value="unknown">尚未确认</option><option value="th">泰语</option><option value="en">英语</option><option value="th-en">泰英混合</option><option value="zh-Hans">简体中文</option><option value="ja">日语</option><option value="ko">韩语</option></select></label><CaptionOriginFields/></div><label className="form-field">选定音轨索引 <span className="muted">可选，默认首条音轨</span><input name="audio_track" type="number" min="0" step="1" placeholder="留空使用首条音轨"/></label><p className="fine-print">同版官方泰文可以建立待听校稿。仅有官方英中译轨时，请在素材工作台听写泰语，并把译轨留作译后人工质检。</p><div className="modal-actions"><button type="button" onClick={close}>取消</button><button className="primary" disabled={busy} type="submit">{busy?'正在导入…':'创建项目'}<Icon name="chevron" size={15}/></button></div></form>:<><TranscriptionForm controller={transcription} onSubmitted={()=>setNotice('本地转写任务已提交，可继续审阅当前项目')}/><TranscriptionTasks controller={transcription} onOpen={id=>void openTranscriptionProject(id)} currentProjectId={project?.project_id} opening={busy}/><p className="asr-background-note">任务完成后，点击「打开项目」开始审阅。</p></>}</>}

@@ -87,6 +87,10 @@ def read_project(project_id: str) -> dict:
         return _read(conn, project_id)
 
 
+def awaiting_archive_analysis(project: dict) -> bool:
+    return bool(project.get('archive_source')) and project['track']['source_type'] == 'unknown' and not project['segments']
+
+
 def create_project(project: dict, restore_extra=None, *, reuse_media=False) -> dict:
     normalize_annotations(project)
     with closing(connect()) as conn:

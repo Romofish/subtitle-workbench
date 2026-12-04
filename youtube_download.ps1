@@ -36,7 +36,7 @@ if (-not $downloaderPython) {
     exit 1
 }
 if ($env:WORKBENCH_CH3_ENTRY -eq '1') {
-    if (-not ($Arguments | Where-Object { $_ -in @('-h', '--help', '--list-my-safe-zone', '--playback-stdin') })) {
+    if (-not ($Arguments | Where-Object { $_ -in @('-h', '--help', '--list-my-safe-zone', '--playback-stdin', '--set-login') })) {
         $ch3Runtime = Join-Path $PSScriptRoot '.runtime\ch3-downloader'
         $ch3Python = Join-Path $ch3Runtime 'Scripts\python.exe'
         [System.IO.Directory]::CreateDirectory($ch3Runtime) | Out-Null
