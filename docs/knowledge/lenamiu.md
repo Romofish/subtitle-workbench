@@ -191,6 +191,48 @@ Lena 与 Miu 首次搭档主演的泰国 3 台剧集（2025），泰文原名 `�
 - **字幕写法**　`น้าอ้อม` 写「Aom姨」，`พี่อ้อม` 写「P'Aom」，`คุณอ้อม` 写「Khun Aom」，`น้องนาวา` 写「Nong Nava」。白字，不设专属色。
 - **2025-02-18 TikTok Live（[录像](https://www.youtube.com/watch?v=5Qbfjz8ZGXk)）**　Aom 穿灰色背心，是第四个入镜的人，约 01:40 入镜；14:59 Miu 说现场共 4 人。06:30 Miu 问「有谁认识 `น้าอ้อม พิยดา`」。06:47–06:49 两人说明 Aom 是 Miu 妈妈的朋友。11:12 Aom 说 `น้องนาวาอยู่บ้าน`（Nava 在家）。01:37「现在有 349 人在看 Aom姨」和 16:12「之前和 Nava 一起开过直播」都指向这场直播开在 Aom 的账号上，尚未核实。
 
+- **《สมิงที่เสิงสาง》（Dawn of Soengsang）**　Miu 第一部正式的院线电影，与 Mario Maurer 搭档。Thirteen Studio（`เธอทีน สตูดิโอ`，通称 13 Studio）出品，导演是 `คุ้ย ทวีวัฒน์ วันทา`（Khui Taweewat Wantha，代表作《ทองสุก 13》《ธี่หยด》1–2）。片方定位为动作、喜剧、恐怖、冒险片，2026 年 12 月 31 日（佛历 2569）在泰国院线上映。导演与「ตั๋วร้อน ป็อปคอร์นชีส」页主 `น้าตั๋ว` 共同发展剧本，参照《七武士／七侠荡寇志》（`7 ประจัญบาน`）式组队冒险。[แนวหน้า 2026-10-15](https://www.naewna.com/n/entertainment/naewna-entertainment/114270/) · [THE STANDARD](https://thestandard.co/miu-natsha-first-film-dawn-soengsang/) · [G24New 正式预告报道 2026-12](https://www.g24new.com/thaien/%E0%B8%A0%E0%B8%B2%E0%B8%9E%E0%B8%A2%E0%B8%99%E0%B8%95%E0%B8%A3%E0%B9%8C/%E0%B9%80%E0%B8%9B%E0%B8%B4%E0%B8%94%E0%B8%95%E0%B8%B1%E0%B8%A7%E0%B9%80%E0%B8%95%E0%B9%87%E0%B8%A1%E0%B8%84%E0%B8%A7%E0%B8%B2%E0%B8%A1%E0%B9%82%E0%B8%AB%E0%B8%94-%E0%B8%AA%E0%B8%A1%E0%B8%B4/)
+- **背景与剧情**　故事设在共产主义势力盘踞的年代（「红区」）。`ป่าเสิงสาง`（Soengsang 森林）又称 `ดงกระดูก`（白骨林），传说进去的人都出不来。退伍军人 Santi 带领「野水牛小队」（`ทีมควายป่า`）进林寻找失踪的前女友 Chomchay，途中遭遇鬼怪、巨鳄、匪徒和统治这片林子的虎妖（`เสือสมิง`）。[TrueID 角色表 2026-11-14](https://entertainment.trueid.net/synopsis/QBVwR3RJweqY)
+- **字幕写法**　截至 2026-12-07 未找到片方、Mario 中文粉丝或百科给出的中文片名，站子按泰文名直译为 **《森桑虎妖》**（`สมิง` 虎妖，`เสิงสาง` 音译「森桑」）。首次出现可加「＊注：泰文片名《สมิงที่เสิงสาง》，英文名 Dawn of Soengsang」。日后出现官方中文名时改用官方名。英文海外上映国家数等信息只见于外文聚合站，未经片方核实，不写入字幕。Variety 2026 年戛纳市场报道称故事设在 1978 年、寻找的是将军的「孙子」，与泰文片方角色表（`หลานสาวนายพล`）不一致，以泰文片方资料和原声为准。[Variety](https://variety.com/2026/film/markets-festivals/dawn-of-soengsang-kijsada-paradise-thai-horror-cannes-1236758291/)
+- **泰文名的两半**　`สมิง` 指传说中能化人、附身的虎妖；`เสิงสาง` 是呵叻府（Korat／`โคราช`）的县名 `อำเภอเสิงสาง`。2026-12-06 Rim Biang Podcast 约 01:06–01:30 主持人与 Mario 当场解释过这两层意思，时码待听校确认。
+
+- **Chomchay（`โฉมฉาย ราชสีห์สำอาง`）**　Miu 饰。将军的 `หลานสาว`（侄女或外甥女，片方未说明是哪一边，可译「将军的侄女」或按原话省作「将军家的晚辈」），也是 Santi 的前女友。她在 `ป่าเสิงสาง` 失踪，Santi 的小队因此入林。[TrueID 角色表 2026-11-14](https://entertainment.trueid.net/synopsis/QBVwR3RJweqY)
+- **字幕写法**　角色名写 **Chomchay**（英文聚合站另作 Chomchai，见 [MyDramaList](https://mydramalist.com/784540-saming-thi-soengsang/cast)；片方英文名单待核）。Miu 在访谈中谈角色时用 Miu 金棕；别人提到 Chomchay 按实际说话人分色。2026-12-06 Rim Biang Podcast 中 Mario 介绍她与「解放运动／`กลุ่มปลดแอก`」一方有自己的理想与信念，出自本期自动字幕，待听校确认后按当句译，不扩写剧情。
+- **Miu 的宣传用语**　Miu 发帖 `ฝากภาพยนตร์เรื่องแรกของหมิวด้วยนะคะ`（请多多支持 Miu 的第一部电影）。[daradaily 经 LINE TODAY 2026-10-15](https://today.line.me/th/v3/article/mWp3Vmz)
+
+- **Santi Lockhart（`ร้อยเอกสันติ ล็อกฮาร์ท`）**　Mario Maurer（`มาริโอ้ เมาเร่อ`）饰。上尉，参加过越战的前 COBRA（`คอบบร้า`）部队军人，「野水牛小队」（`ทีมควายป่า`）的领队，受将军之托进 `ป่าเสิงสาง` 寻找前女友 Chomchay。[แนวหน้า 2026-10-15](https://www.naewna.com/n/entertainment/naewna-entertainment/114270/) · [TrueID 角色表 2026-11-14](https://entertainment.trueid.net/synopsis/QBVwR3RJweqY)
+- **称呼**　2026-12-06 Rim Biang Podcast 中主持人叫 Mario `พี่โอ้`，字幕写 **P'O**，确认为 Mario 本人时可在首次出现处标姓名。Mario 是外请合作演员，统一白字。
+- **感情措辞**　Santi 与 Chomchay 是戏中旧情人。字幕只照原话译角色关系，访谈中 Mario 和 Miu 的互动按当句语气处理，不额外制造或淡化。
+
+| 角色（泰文） | 字幕写法 | 演员 |
+| --- | --- | --- |
+| `ผู้กองฉกาจ หนวดหิน` | Chakat 队长 | Pang（`ปั๋ง ประกาศิต โบสุวรรณ`，Prakasit Bosuwan）；报道称这是他时隔 20 年再演「`ผู้กอง`」 |
+| `จ่าถวิล จอมขมับ` | Thawin 军士 | Chae（`แฉะ องอาจ เจียมเจริญพรกุล`），导演 Khui 的常用演员 |
+| `ทัพ พรานกะเหรี่ยง` | Karen 猎人 Thap | Golf（`กอล์ฟ กัญจน์ ภักดีวิจิตร`），网红「`กอล์ฟ ปิ้งไก่`」，首次拍电影 |
+| `เคี้ยง มีดสั่ง` | 飞刀 Khiang | Non（`นนท์ นาราภัทร งดงาม`），《ไทบ้าน》宇宙的「หมอแจ็ค」 |
+| `หรั่ง แม่นปืน` | 神枪 Rang | Chris（`คริสโตเฟอร์ โจนาธาน รอย เชฟ`），The Star 9 出身 |
+
+名单与角色名据 [TrueID 角色表 2026-11-14](https://entertainment.trueid.net/synopsis/QBVwR3RJweqY)，演员背景据 [แนวหน้า 2026-10-15](https://www.naewna.com/n/entertainment/naewna-entertainment/114270/)。正式预告另加入体育主播 Big Ja（`บิ๊กจ๊ะ สาธิต กรีกุล`）、Job（`จ็อบ ธัชพล กู้วงศ์บัณฑิต`）和 Starbucks（`สตาร์บัคส์ พงศ์พิชญ์ ปรีชาบริสุทธิ์กุล`），角色名未公布。[G24New 正式预告报道 2026-12](https://www.g24new.com/thaien/%E0%B8%A0%E0%B8%B2%E0%B8%9E%E0%B8%A2%E0%B8%99%E0%B8%95%E0%B8%A3%E0%B9%8C/%E0%B9%80%E0%B8%9B%E0%B8%B4%E0%B8%94%E0%B8%95%E0%B8%B1%E0%B8%A7%E0%B9%80%E0%B8%95%E0%B9%87%E0%B8%A1%E0%B8%84%E0%B8%A7%E0%B8%B2%E0%B8%A1%E0%B9%82%E0%B8%AB%E0%B8%94-%E0%B8%AA%E0%B8%A1%E0%B8%B4/)
+
+角色的「外号」部分（`หนวดหิน` 石胡子、`จอมขมับ`、`มีดสั่ง` 飞刀、`แม่นปืน` 神枪）是诨名式绰号。对白里只叫名字时写名字，访谈中解释外号时再译出含义。英文聚合站的 Gun Pakdeevijit 拼法有误，Golf 与本期主持人 Gunsmile 是两个人。
+
+| 泰文 | 自然中文 | 依据与用法 |
+| --- | --- | --- |
+| `เสือสมิง`、`สมิง` | 虎妖 | 泰国民间传说中修出法力、能变人形或附身的老虎精。片中是统治白骨林、刀枪不入、以活人献祭的「`เสือสมิงร้าย`」。访谈里说「`สมิงแปลงกายได้`」可译「虎妖会变身」。[TrueID 角色表 2026-11-14](https://entertainment.trueid.net/synopsis/QBVwR3RJweqY) |
+| `ป่าเสิงสาง`、`ดงกระดูก` | Soengsang 森林、白骨林 | `เสิงสาง` 也是呵叻府真实县名；作片中地名时写 Soengsang。 |
+| `ฉมิงน้อย`、`ขุดคุ้ย` | 小 Chaming（仓鼠）、Khutkhui | 正式预告亮相的萌宠角色，是一只名叫 `ขุดคุ้ย` 的仓鼠，人称 `ฉมิงน้อย`。`ขุดคุ้ย` 与导演昵称 `คุ้ย` 同字，是否有意致敬未见片方说明。[G24New 正式预告报道 2026-12](https://www.g24new.com/thaien/%E0%B8%A0%E0%B8%B2%E0%B8%9E%E0%B8%A2%E0%B8%99%E0%B8%95%E0%B8%A3%E0%B9%8C/%E0%B9%80%E0%B8%9B%E0%B8%B4%E0%B8%94%E0%B8%95%E0%B8%B1%E0%B8%A7%E0%B9%80%E0%B8%95%E0%B9%87%E0%B8%A1%E0%B8%84%E0%B8%A7%E0%B8%B2%E0%B8%A1%E0%B9%82%E0%B8%AB%E0%B8%94-%E0%B8%AA%E0%B8%A1%E0%B8%B4/) |
+| `ทีมควายป่า`、`แก๊งควายป่า` | 野水牛小队 | Santi 带领的特遣小队。`ควายป่า` 在泰语里也能当骂人「蠢牛」，访谈拿队名开玩笑时保留双关，例如「野水牛小队……听名字就像喜剧片」。 |
+| `กลุ่มปลดแอก` | 解放运动组织 | 2026-12-06 Rim Biang Podcast 中 自动字幕显示 Mario 介绍 Chomchay 的阵营时用了这个词，待听校；确认后按当句语气译「解放组织／反抗组织」，不加政治评论。 |
+| `คอบบร้า` | COBRA 部队 | Santi 的履历：参加过越战的 COBRA 部队。片方新闻稿写 `ทหารคอบบร้าผ่านสงครามเวียดนาม`。[แนวหน้า 2026-10-15](https://www.naewna.com/n/entertainment/naewna-entertainment/114270/) |
+
+- **用例**　2026-10-15 Miu 发电影海报和宣传文，Lena 评论 `เจ้าฉมิงงงของชั้นนนนน`，媒体称之为甜蜜打趣。`เจ้า…` 是对小动物、小家伙式的亲昵称呼，`ของชั้น` 是「我的」，元音故意拖长。[daradaily 经 LINE TODAY 2026-10-15](https://today.line.me/th/v3/article/mWp3Vmz)
+- **`ฉมิง` 指什么**　`ฉมิงน้อย` 是 12 月正式预告才公开的仓鼠角色名，Lena 在 10 月的评论早于预告。她的用法也可能是把 `สมิง` 软化成可爱叫法，或拿 Chomchay 的 `ฉ` 音组合，均属推测，未见本人说明。
+- **字幕写法**　节目或直播引用这句话时，写「我的小 Chaming～」，第一次出现可加「＊注：Lena 在 Miu 电影帖下的评论，Chaming 取自片中的虎妖／萌宠名」。保留撒娇的长音和「我的」，不加「宝贝」「老婆」等原话没有的词，也不改成「好姐妹」。[本站的感情措辞约定](../subtitle-workflow.md#relationship-tone)
+
+- **节目**　Rim Biang Podcast（`ริมเบียง Podcast`）由 4million（TikTok `@4million_official`）发布。[4million 账号上的 Rim Biang 节目](https://www.tiktok.com/@4million_official/video/7519470440016809224)（仅据搜索结果标题核实，账号主页待核）
+- **主持人**　Gunsmile，节目里称 `กัน`（Gun）。本人全名和背景尚未核实，字幕只写 **Gun**，白字。
+- **2026-12-06 期**　YouTube `7_YG1rdhiMc`《คุยกันสนั่นน 3 คนพูด 0 คนฟังของจริง》（「聊到炸：三个人在说，零个人在听」），嘉宾 Mario 与 Miu，聊《Dawn of Soengsang》拍摄（片头提到真的进山洞拍、垂降）。三人抢话多，说话人以原声和口型为准。单期时码记在该片工作稿。
+
 
 - **อาลิน / ลิน、เจน**　lore　LenaMiu　爱的港湾　อาลิน　ลิน　เจน
 
@@ -213,3 +255,17 @@ Lena 与 Miu 首次搭档主演的泰国 3 台剧集（2025），泰文原名 `�
 - **แล้วเราจะได้รักกันไหม**　那我们还能相爱吗　term　LenaMiu　Pls Love　OST歌词　แล้วเราจะได้รักกันไหม　那我们还能相爱吗　Pls Love OST　ทำไมไม่พูดดีๆ　ทั้งที่ในใจมันร้อง บอกว่ารัก　โกรธตัวเอง ที่ทำเป็นเย็นชา　《Pls Love》OST《แล้วเราจะได้รักกันไหม》（《那我们还能相爱吗》）全站统一歌词译法。清唱 โกรธตัวเอง ที่ทำเป็นเย็นชา 统一译作「气自己 装作如此冷漠」；ทั้งที่ในใจมันร้อง บอกว่ารัก →「明明心底一直在呐喊 诉说着我爱你」；ปากกับใจเป็นอะไร →「嘴与心啊 究竟是怎么了」；ทำไมพูดไม่ตรงกันเลย →「为何话语总与心意相违」；แล้วเราจะได้รักกันไหม →「那我们还能相爱吗」。仅译片中实际唱出或播放的句子。
 
 - **Aom Phiyada／อ้อม พิยดา；น้าอ้อม、พี่อ้อม、คุณอ้อม；女儿 Nava／น้องนาวา**　Aom　person　LenaMiu　Aom　Aom Phiyada　Phiyada　อ้อม　อ้อม พิยดา　น้าอ้อม　พี่อ้อม　คุณอ้อม　อาอ้อม　พิยดา จุฑารัตนกุล　พิยดา อัครเศรณี　Phiyada Chutharatkul　Phiyada Akkaraseranee　Nava　นาวา　น้องนาวา　Nong Nava　白字（Default），不设专属色　อ้อม（Aom）和 อ้อย（Aoy）音近。2025-02-18 TikTok Live 里 P'Aoy 是另一个人（10:39、13:16 有人叫 พี่อ้อย），不要并成 Aom。　Aom Phiyada：演员、制片人，Miu 父母多年好友，Miu 当面叫 น้าอ้อม（写 Aom姨）。女儿 Nava（น้องนาวา）。白字。
+
+- **สมิงที่เสิงสาง／Dawn of Soengsang**　《森桑虎妖》　term　LenaMiu　Dawn of Soengsang　สมิงที่เสิงสาง　สมิงที่เสิงสาง　Dawn of Soengsang　Dawn Of Soengsang　สมิง　เสิงสาง　#สมิงที่เสิงสาง　#DawnOfSoengsang　13 Studio　เธอทีน สตูดิโอ　Thirteen Studio　คุ้ย ทวีวัฒน์　ทวีวัฒน์ วันทา　Taweewat Wantha　森桑虎妖　Miu 首部院线电影，Mario Maurer 主演，13 Studio 出品，Khui Taweewat 导演，2026-12-31 泰国上映。站子中文片名《森桑虎妖》（直译，无官方中文名）。
+
+- **โฉมฉาย ราชสีห์สำอาง（Miu 饰）**　Chomchay　person　LenaMiu　Dawn of Soengsang　สมิงที่เสิงสาง　โฉมฉาย　ราชสีห์สำอาง　Chomchay　Chomchai　โฉมฉาย ราชสีห์สำอาง　Miu 本人发言用 Miu 金棕；仅引用角色名时照常按实际说话人　`โฉมฉาย` 与 Lena 评论里的 `ฉมิง` 同含「ฉ」音，但 `ฉมิง` 不是角色名，见同标签的 Lena 评论条目。　Miu 在《Dawn of Soengsang》饰 Chomchay：将军的侄女/外甥女（หลานสาวนายพล），Santi 的前女友，在 Soengsang 森林失踪。字幕写 Chomchay。
+
+- **สันติ ล็อกฮาร์ท（Mario Maurer 饰）；มาริโอ้ เมาเร่อ、พี่โอ้**　Santi　person　LenaMiu　Dawn of Soengsang　สมิงที่เสิงสาง　สันติ　สันติ ล็อกฮาร์ท　Santi　Santi Lockhart　ล็อกฮาร์ท　มาริโอ้　มาริโอ้ เมาเร่อ　Mario　Mario Maurer　พี่โอ้　โอ้　P'O　白字（Default），不设专属色　自动字幕把 `สันติ ล็อกฮาร์ท` 识成「สันติฮาร์ท」。`พี่โอ้` 是对 Mario 的称呼，不是另一个人。　Mario Maurer 饰 Santi Lockhart：越战老兵、前 COBRA 部队上尉，带野水牛小队找 Chomchay。Mario 的熟人叫他 พี่โอ้（P'O）。白字。
+
+- **ทีมควายป่า 配角与演员（ฉกาจ、ถวิล、ทัพ、เคี้ยง、หรั่ง）**　野水牛小队　person　LenaMiu　Dawn of Soengsang　สมิงที่เสิงสาง　ทีมควายป่า　ควายป่า　แก๊งควายป่า　ผู้กองฉกาจ หนวดหิน　ฉกาจ　Chakat　ปั๋ง ประกาศิต　ประกาศิต โบสุวรรณ　Prakasit Bosuwan　จ่าถวิล จอมขมับ　ถวิล　Thawin　แฉะ องอาจ　องอาจ เจียมเจริญพรกุล　Ongart Cheamcharoenpornkul　ทัพ พรานกะเหรี่ยง　ทัพ　Thap　กอล์ฟ กัญจน์　กัญจน์ ภักดีวิจิตร　กอล์ฟ ปิ้งไก่　Golf Pinkai　เคี้ยง มีดสั่ง　เคี้ยง　นนท์ นาราภัทร　นาราภัทร งดงาม　หมอแจ็ค　หรั่ง แม่นปืน　หรั่ง　คริส คริสโตเฟอร์ เชฟ　Christopher Sheff　บิ๊กจ๊ะ สาธิต　จ็อบ ธัชพล　สตาร์บัคส์ พงศ์พิชญ์　白字（Default）　英文聚合站把 Golf 的姓名写成 Gun Pakdeevijit，他不是播客主持人 Gunsmile。`ผู้กอง` 是对上尉/队长的口头称呼，指 Chakat 时写「Chakat 队长」。　野水牛小队：Santi（Mario）、Chakat 队长（Pang Prakasit）、Thawin 军士（Chae Ongart）、Karen 猎人 Thap（Golf Kan，网红「Golf 烤鸡」）、Khiang 飞刀（Non Narapat）、Rang 神枪（Chris Sheff）。全部白字。
+
+- **เสือสมิง、ป่าเสิงสาง／ดงกระดูก、ฉมิงน้อย ขุดคุ้ย、กลุ่มปลดแอก、คอบบร้า**　虎妖　slang　LenaMiu　Dawn of Soengsang　สมิงที่เสิงสาง　เสือสมิง　สมิง　ป่าเสิงสาง　ดงกระดูก　อำเภอเสิงสาง　ฉมิงน้อย　ขุดคุ้ย　ขุดคุ้ย ฉมิงน้อย　กลุ่มปลดแอก　ปลดแอก　คอบบร้า　พื้นที่สีแดง　นายพล　สมิง/เสือสมิง=虎妖（能化人附身的老虎精）；ป่าเสิงสาง=Soengsang 森林，又称 ดงกระดูก 白骨林；ฉมิงน้อย=片中小仓鼠，名叫 ขุดคุ้ย；กลุ่มปลดแอก=解放运动/反抗组织；คอบบร้า=COBRA 部队。
+
+- **เจ้าฉมิงงงของชั้นนนนน（Lena 评论 Miu 的电影海报）**　我的小 Chaming～　slang　LenaMiu　Dawn of Soengsang　สมิงที่เสิงสาง　เจ้าฉมิง　ฉมิง　เจ้าฉมิงงงของชั้นนนนน　#เจ้าฉมิงง　Lena 在 Miu 宣传电影的帖子下评论「เจ้าฉมิงงงของชั้นนนนน」，拖长音撒娇式打趣。若片中被引用，保留亲昵与拖音，译「我的小 Chaming～」一类，不解读成告白或闺蜜。
+
+- **ริมเบียง Podcast／4million；Gunsmile（กัน）**　Rim Biang Podcast　person　LenaMiu　Dawn of Soengsang　สมิงที่เสิงสาง　ริมเบียง　ริมเบียง podcast　ริมเบียงpodcast　Rim Biang　4million　4 million　Gunsmile　กันสไมล์　กัน　พี่กัน　白字（Default）　主持人 `กัน`（Gun，Gunsmile）不是演员 Golf（`กัญจน์`，英文聚合站误拼作 Gun Pakdeevijit）。`กัน` 在泰语中也常作「一起／彼此」，自动字幕里的 กัน 先判断是不是人名。　Rim Biang Podcast（ริมเบียง Podcast）是 4million 旗下节目，主持人 Gunsmile，节目里被叫 กัน（Gun）。2026-12-06 期嘉宾 Mario 与 Miu 宣传《Dawn of Soengsang》。主持人白字。

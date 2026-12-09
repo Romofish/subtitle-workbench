@@ -20,7 +20,7 @@ Mac 的终端入口是 `youtube_download.command`。
 ./youtube_download.command 'https://www.youtube.com/watch?v=VIDEO_ID'
 ```
 
-`--check` 显示本机工具与配置。`--simulate` 读取平台元数据，预览日期依据和带标题的目录名。实际下载时才分配序号并写文件。带 `t=` 的网址仍下载整片。
+`--check` 显示本机工具与配置。`--simulate` 读取平台元数据，预览选中的视频流、可选格式、日期依据和带标题的目录名。实际下载时才分配序号并写文件。带 `t=` 的网址仍下载整片。
 
 需要 Python 3.10+、yt-dlp、FFmpeg 和 ffprobe，Deno 可辅助解析 YouTube。包装脚本查找兼容的全局 Python。也可将 `DOWNLOADER_PYTHON` 指向解释器完整路径，已有显式配置 `WORKBENCH_PYTHON` 仍兼容。项目代码使用 Python 标准库。Windows 可用全局 Python 3.11+ 运行 `python scripts/install_windows_tools.py --only core` 补充下载工具。Mac 可用 Homebrew 安装缺少的 `yt-dlp`、`ffmpeg`、`python` 或 `deno`。
 
@@ -32,6 +32,19 @@ Mac 的终端入口是 `youtube_download.command`。
 | `ALLOW_TRANSLATED_SUBS` | 默认 `no`。确实需要收集平台自动翻译参考时才设为 `yes`。 |
 | `PROXY_URL` | 需要为本次请求指定代理时填写自己的地址。省略时沿用环境与 yt-dlp 配置。 |
 | `WORKBENCH_TOOLS_DIR` | Windows 上指定便携工具根目录。默认目录及查找顺序见 [Windows 说明](windows-setup.md)。 |
+
+## 自动优先增强比特率
+
+直接粘贴 YouTube 链接即可。下载器先沿用 yt-dlp 的排序确定分辨率，然后优先下载当前会话中同分辨率的增强比特率视频流。没有可用的同分辨率增强档时，就下载原先选中的版本。增强版在同一片目目录中按格式编号另存，例如 `节目日期_序号.f616.mkv`，同一增强档重跑时复用对应文件。
+
+`--simulate` 可以查看自动选择结果、编码、帧率和平台报告的估算码率。合流格式有时只报告音视频合计码率。若增强档只向会员提供，可加 `--cookies-from-browser firefox` 使用已登录 Premium 的 Firefox 会话，也可填写其他 yt-dlp 能读取的已登录浏览器。[YouTube 画质说明](https://support.google.com/youtube/answer/6308116) · [yt-dlp 登录会话说明](https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp)
+
+```powershell
+.\youtube_download.ps1 --simulate --cookies-from-browser firefox 'https://www.youtube.com/watch?v=VIDEO_ID'
+.\youtube_download.ps1 --cookies-from-browser firefox 'https://www.youtube.com/watch?v=VIDEO_ID'
+```
+
+Mac 用 `./youtube_download.command` 执行同样的参数。公开可用的增强档可以省略登录参数。需要指定某条视频流时，传入 `--video-format ID` 可以覆盖自动选择。如果编号不可用，命令会报告选流失败。
 
 ## CH3+ 视频与《My Safe Zone》花絮
 

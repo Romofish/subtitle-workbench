@@ -28,6 +28,8 @@ REVIEW_DIRECTORY = '字幕校对'
 DELIVERY_DIRECTORY = '最终交付'
 WORK_DIRECTORY = '工作稿'
 PLATFORM_SUBTITLE_DIRECTORY = '平台字幕'
+FORMAT_ID = re.compile(r'[A-Za-z0-9_-]{1,64}')
+ENHANCED_BITRATE = re.compile(r'\b(?:premium|enhanced bitrate)\b', re.IGNORECASE)
 
 
 def downloads_directory():
@@ -66,6 +68,7 @@ class DownloadSettings:
     format: str = "bv*+ba/b"
     container: str = "mkv"
     concurrent_fragments: int = 8
+    video_format: str | None = None
 
     @classmethod
     def from_environment(cls):
@@ -136,15 +139,75 @@ def remove_empty_work_directories(path):
         pass
 
 
+def has_video(item):
+    return item.get('vcodec') not in (None, 'none')
+
+
+def enhanced_video_at_same_resolution(formats, video):
+    width, height = video.get('width'), video.get('height')
+    if not (width and height):
+        return None
+    audio_only_available = any(item.get('vcodec') == 'none' and item.get('acodec') not in (None, 'none')
+                               and not item.get('has_drm') for item in formats)
+    # yt-dlp lists formats from worst to best. Keep its ordering among enhanced streams.
+    for item in reversed(formats):
+        note = (item.get('format_note') or '').lower()
+        if not (has_video(item) and (item.get('width'), item.get('height')) == (width, height)
+                and ENHANCED_BITRATE.search(note) and FORMAT_ID.fullmatch(item.get('format_id') or '')):
+            continue
+        if item.get('has_drm') or 'damaged' in note or 'missing pot' in note:
+            continue
+        audio_codec = item.get('acodec')
+        if audio_codec and (audio_codec != 'none' or audio_only_available):
+            return item
+    return None
+
+
+def select_video_format(video_id):
+    # yt-dlp stores numeric-looking format IDs as strings.
+    return f'bv[format_id="{video_id}"]+ba/b[format_id="{video_id}"]'
+
+
+def print_video_formats(info, video, show_candidates):
+    def describe(item):
+        fields = [str(item.get('format_id') or '格式编号未知'),
+                  f"{item.get('width') or '?'}×{item.get('height') or '?'}", item['vcodec']]
+        if item.get('fps'):
+            fields.append(f"{item['fps']:g} fps")
+        video_only = item.get('acodec') == 'none'
+        bitrate = item.get('vbr') or (item.get('tbr') if video_only else None)
+        if bitrate:
+            fields.append(f"视频约 {bitrate:,.0f} kbps")
+        elif item.get('tbr'):
+            fields.append(f"音视频合计约 {item['tbr']:,.0f} kbps")
+        else:
+            fields.append('未报告码率')
+        if ENHANCED_BITRATE.search(item.get('format_note') or ''):
+            fields.append('Premium')
+        return ' | '.join(fields)
+
+    if video:
+        print('[选中视频] ' + describe(video), flush=True)
+    if show_candidates:
+        height = (video or {}).get('height') or 0
+        print('[可选视频] 当前会话可见的同档或更高分辨率，以及已标记的 Premium 格式')
+        for item in info.get('formats') or []:
+            if has_video(item) and ((item.get('height') or 0) >= height
+                                    or ENHANCED_BITRATE.search(item.get('format_note') or '')):
+                print('  ' + describe(item))
+
+
 def download_video(url, with_subs=None, simulate=False, *, settings=None, tools=None, info=None, private_source=False):
     settings = settings or DownloadSettings.from_environment()
     tools = tools or check_dependencies()
     if tools is None:
         return 1
     with_subs = settings.subtitles if with_subs is None else with_subs
+    video_id = settings.video_format
+    format_selector = select_video_format(video_id) if video_id else settings.format
     # Frozen Windows yt-dlp executables may ignore PYTHONUTF8. Set their own
     # output encoding too, so non-Latin titles survive captured output.
-    args = ["--encoding", "utf-8", "--no-playlist", "--abort-on-error", "-f", settings.format, "--embed-metadata",
+    args = ["--encoding", "utf-8", "--no-playlist", "--abort-on-error", "--embed-metadata",
             "--merge-output-format", settings.container, "--concurrent-fragments", str(settings.concurrent_fragments),
             "--retries", "3", "--fragment-retries", "3", "--socket-timeout", "20",
             "--no-write-subs", "--no-write-auto-subs", "--no-embed-subs",
@@ -158,7 +221,7 @@ def download_video(url, with_subs=None, simulate=False, *, settings=None, tools=
     try:
         if info is None:
             print("[解析] 正在读取节目日期和可用格式……", flush=True)
-            extracted = subprocess.run([*tools.ytdlp, *tools.js_args, *args,
+            extracted = subprocess.run([*tools.ytdlp, *tools.js_args, *args, "-f", format_selector,
                                         "--simulate", "--dump-single-json", "--", url],
                                        capture_output=True, text=True, encoding="utf-8", errors="replace")
             if extracted.stderr and not private_source:
@@ -176,6 +239,15 @@ def download_video(url, with_subs=None, simulate=False, *, settings=None, tools=
     date_sources = {'title': '标题中的节目日期', 'description': '简介中的播出日期',
                     'release_date': '平台首播日期', 'upload_date': '平台发布日期',
                     'unknown': '未找到可靠日期'}
+    if not private_source:
+        video = next((item for item in info.get('requested_formats') or [info] if has_video(item)), None)
+        if video and not video_id and info.get('extractor_key') == 'Youtube':
+            enhanced = enhanced_video_at_same_resolution(info.get('formats') or [], video)
+            if enhanced:
+                video = enhanced
+                video_id = enhanced['format_id']
+                format_selector = select_video_format(video_id)
+        print_video_formats(info, video, show_candidates=simulate)
     if simulate:
         # Preview must not reserve a sequence number or create output artifacts.
         preview_name = format_destination_name(date_label, '序号', info.get('title'))
@@ -203,6 +275,9 @@ def download_video(url, with_subs=None, simulate=False, *, settings=None, tools=
         (metadata / 'organization.json').write_text(json.dumps(organization, ensure_ascii=False), encoding='utf-8')
         # Keep the short date-and-sequence media basename even in titled folders.
         media_stem = destination.name.partition(' ')[0]
+        if video_id:
+            # Keep a previously archived ordinary stream and reuse the exact variant on retry.
+            media_stem += f'.f{video_id}'
         template_directory = destination.name.replace('%', '%%')
         template = f'{template_directory}/{media_stem}.%(ext)s'
         # Supply fallback identity/path evidence even if media fails before video:.
@@ -210,7 +285,7 @@ def download_video(url, with_subs=None, simulate=False, *, settings=None, tools=
                                                  'subtitles', 'automatic_captions')}
         selected['_filename'] = str(destination / (media_stem + '.' + str(info.get('ext') or settings.container)))
         (metadata / 'selected.jsonl').write_text(json.dumps(selected, ensure_ascii=False)+'\n', encoding='utf-8')
-        args += ["-P", "home:" + str(settings.output), "-o", template,
+        args += ["-f", format_selector, "-P", "home:" + str(settings.output), "-o", template,
                  "-P", "temp:" + str(media_temp),
                  "--print-to-file", "video:%(.{id,title,webpage_url,extractor_key,language,subtitles,automatic_captions,requested_subtitles,_filename,filename,ext})j", str(metadata / "selected.jsonl"),
                  "--print-to-file", "video:%()j", str(metadata / "media-info.jsonl"),
@@ -784,6 +859,8 @@ def main(argv=None):
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="仅检查本地依赖")
     mode.add_argument("--simulate", action="store_true", help="仅解析视频和格式，不下载文件")
+    parser.add_argument("--video-format", metavar="ID", help="选用指定视频格式，另存为带格式编号的文件")
+    parser.add_argument("--cookies-from-browser", metavar="BROWSER", help="使用已登录的本地浏览器会话，例如 firefox")
     parser.add_argument("url", nargs="?", help="单个视频链接；省略则进入交互模式")
     args = parser.parse_args(argv)
     if args.check and args.url:
@@ -792,14 +869,19 @@ def main(argv=None):
         parser.error("--simulate 需要视频链接")
     if args.url and urlsplit(args.url).scheme not in ("http", "https"):
         parser.error("视频链接须使用 http:// 或 https://")
+    if args.video_format and not FORMAT_ID.fullmatch(args.video_format):
+        parser.error("--video-format 需要填写单个格式编号")
     tools = check_dependencies()
     if tools is None:
         return 1
     settings = DownloadSettings.from_environment()
+    settings.video_format = args.video_format
     show_settings(settings, tools)
     if args.check:
         print("[检查完成] 必需命令可用；此检查不会验证代理或连接 YouTube。")
         return 0
+    if args.cookies_from_browser:
+        tools.ytdlp += ["--cookies-from-browser", args.cookies_from_browser]
     if args.url:
         if args.simulate:
             print("[诊断] 仅解析视频和格式，不下载文件。")

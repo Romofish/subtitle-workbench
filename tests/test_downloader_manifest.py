@@ -53,7 +53,7 @@ class DownloaderManifestTests(unittest.TestCase):
         self.final['requested_subtitles'][language] = {'ext': 'srt', 'filepath': str(path)}
         return track
 
-    def invoke(self, operation, *args, env=None):
+    def invoke(self, operation, *args, env=None, settings=None):
         output, errors = io.StringIO(), io.StringIO()
         environment = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8", **(env or {})}
         with patch.dict(os.environ, environment, clear=True), contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
@@ -63,7 +63,7 @@ class DownloaderManifestTests(unittest.TestCase):
                 code = downloader.download_subtitle_phase(*args, ytdlp_command=self.commands['yt-dlp'])
             else:
                 tools = downloader.DownloadTools(self.commands['yt-dlp'], self.commands['ffprobe'], [])
-                code = downloader.download_video(args[0], args[1], args[2] == 'yes', tools=tools)
+                code = downloader.download_video(args[0], args[1], args[2] == 'yes', settings=settings, tools=tools)
         return subprocess.CompletedProcess(operation, code, output.getvalue(), errors.getvalue())
 
     def manifest(self, status=0, enabled='yes', final=True, downloaded=None, run_id=None, allow_translated='no'):
@@ -173,11 +173,33 @@ class DownloaderManifestTests(unittest.TestCase):
         self.assertEqual(doc['media']['probe_status'], 'failed')
         self.assertTrue(self.media.exists())
 
+    def youtube_video_info(self):
+        standard = {'format_id': '248', 'vcodec': 'vp9', 'acodec': 'none', 'width': 1920,
+                    'height': 1080, 'fps': 30, 'vbr': 2600}
+        premium = {**standard, 'format_id': '356', 'format_note': '1080p Premium', 'vbr': 4800,
+                   'url': 'https://example.com/video?signature=PRIVATE'}
+        audio = {'format_id': '251', 'vcodec': 'none', 'acodec': 'opus', 'abr': 128}
+        return {'id': 'video123', 'extractor_key': 'Youtube', 'title': 'Example', 'upload_date': '20240203',
+                'ext': 'mkv', 'format_id': '248+251', 'formats': [standard, premium, audio],
+                'requested_formats': [standard, audio]}
+
     def test_simulate_does_not_request_snapshots_or_write_artifacts(self):
         capture = self.root / 'args.json'
-        self.executable('yt-dlp', '#!/usr/bin/env python3\nimport json, os, sys\nopen(os.environ["TEST_ARGS"], "w").write(json.dumps(sys.argv[1:]))\nprint(json.dumps({"id":"video123", "title":"Example", "upload_date":"20240203"}))\n')
+        info = self.youtube_video_info()
+        standard, premium, audio = info['formats']
+        # yt-dlp lists formats in preference order, with its favored formats last.
+        info['formats'] = [standard, {**premium, 'format_id': '721'}, premium,
+                           {**premium, 'format_id': '720', 'width': 1280, 'height': 720},
+                           {**premium, 'format_id': '411', 'width': 1440},
+                           {**premium, 'format_id': '422', 'has_drm': True},
+                           {**premium, 'format_id': '423', 'format_note': '1080p Premium, DAMAGED'},
+                           {**premium, 'format_id': '424', 'format_note': '1080p Premium, MISSING POT'}, audio]
+        self.executable('yt-dlp', 'import json, os, sys\nfrom pathlib import Path\n'
+                        'Path(os.environ["TEST_ARGS"]).write_text(json.dumps(sys.argv[1:]), encoding="utf-8")\n'
+                        'print(os.environ["TEST_INFO"])\n')
         result = self.invoke('download', 'https://www.youtube.com/watch?v=video123', 'yes', 'yes',
-                            env={'TEST_ARGS': str(capture), 'YOUTUBE_DOWNLOAD_DIR': str(self.output)})
+                            env={'TEST_ARGS': str(capture), 'TEST_INFO': json.dumps(info),
+                                 'YOUTUBE_DOWNLOAD_DIR': str(self.output)})
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         args = json.loads(capture.read_text(encoding='utf-8'))
         self.assertIn('--simulate', args)
@@ -188,7 +210,39 @@ class DownloaderManifestTests(unittest.TestCase):
         self.assertNotIn('--load-info-json', args)
         self.assertIn('2024-02-03', result.stdout)
         self.assertIn('2024-02-03_序号 Example', result.stdout)
+        selected = next(line for line in result.stdout.splitlines() if '[选中视频]' in line)
+        self.assertIn('356', selected)
+        self.assertIn('4,800 kbps', selected)
+        self.assertIn('30 fps', selected)
+        self.assertIn('Premium', selected)
+        _, candidates = result.stdout.split('[可选视频]', 1)
+        self.assertRegex(candidates, r'(?m)^.*\b356\b.*\b4,800 kbps\b')
+        self.assertNotRegex(candidates, r'\b251\b')
+        self.assertNotIn('PRIVATE', result.stdout + result.stderr)
         self.assertEqual([path.name for path in self.output.iterdir()], [self.media.name])
+
+    def test_simulate_keeps_legacy_video_without_matching_usable_youtube_premium(self):
+        info = self.youtube_video_info()
+        standard, premium, audio = info['formats']
+        large = {**standard, 'format_id': '313', 'width': 3840, 'height': 2160}
+        combined = {**standard, 'format_id': '22', 'acodec': 'aac'}
+        self.executable('yt-dlp', 'import os\nprint(os.environ["TEST_INFO"])\n')
+        cases = (
+            ('ordinary', {**info, 'formats': [standard, audio]}, '248'),
+            ('higher legacy resolution', {**info, 'formats': [large, premium, audio],
+                                          'requested_formats': [large, audio]}, '313'),
+            ('video-only Premium without separate audio', {**info, **combined, 'formats': [combined, premium],
+                                                          'requested_formats': []}, '22'),
+            ('non-YouTube extractor', {**info, 'extractor_key': 'Generic'}, '248'),
+        )
+        for case, metadata, expected in cases:
+            with self.subTest(case=case):
+                result = self.invoke('download', 'https://www.youtube.com/watch?v=video123', 'yes', 'yes',
+                                     env={'TEST_INFO': json.dumps(metadata), 'YOUTUBE_DOWNLOAD_DIR': str(self.output)})
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                selected = next(line for line in result.stdout.splitlines() if '[选中视频]' in line)
+                self.assertRegex(selected, rf'\b{expected}\b')
+                self.assertNotRegex(selected, r'\b356\b')
 
     def test_download_uses_separate_run_paths_and_cleans_private_metadata(self):
         capture = self.root / 'args.json'
@@ -200,6 +254,7 @@ class DownloaderManifestTests(unittest.TestCase):
                             env={'TEST_ARGS': str(capture), 'YOUTUBE_DOWNLOAD_DIR': str(self.output)})
         self.assertEqual(result.returncode, 9)
         args = json.loads(capture.read_text(encoding='utf-8'))
+        self.assertEqual(args[args.index('-f') + 1], 'bv*+ba/b')
         templates = [args[index + 1] for index, value in enumerate(args) if value == '-o']
         self.assertFalse(any(template.startswith('subtitle:') for template in templates))
         self.assertEqual(templates[0], '2024-02-03_01 Example/2024-02-03_01.%(ext)s')
@@ -214,6 +269,53 @@ class DownloaderManifestTests(unittest.TestCase):
                 self.assertFalse(Path(args[index + 2]).parent.exists())
         self.assertFalse(Path(args[args.index('--load-info-json') + 1]).exists())
 
+    def test_selected_video_format_is_preserved_across_phases_and_has_its_own_path(self):
+        capture = self.root / 'args.jsonl'
+        info = self.youtube_video_info()
+        _, premium, audio = info['formats']
+        directory = downloader.reserve_destination(self.output, info, downloader.choose_programme_date(info))
+        original = directory / '2024-02-03_01.mkv'
+        original.write_bytes(b'original-quality-media')
+        self.executable('yt-dlp', '''import json, os, sys
+from pathlib import Path
+
+args = sys.argv[1:]
+with Path(os.environ['TEST_ARGS']).open('a', encoding='utf-8') as calls:
+    calls.write(json.dumps(args) + '\\n')
+if '--simulate' in args:
+    print(os.environ['TEST_INFO'])
+    sys.exit(0)
+output = Path(os.environ['TEST_OUTPUT'])
+target = output / args[args.index('-o') + 1].replace('%(ext)s', 'mkv')
+target.write_bytes(b'selected-format-media')
+final = next(args[index + 1] for index, arg in enumerate(args) if arg.startswith('after_move:'))
+Path(final).write_text(json.dumps({'id': 'video123', 'filepath': str(target)}) + '\\n', encoding='utf-8')
+''')
+        cases = (
+            ('automatic upgrade', info, None, '356'),
+            ('yt-dlp already prefers Premium', {**info, 'format_id': '356+251',
+                                                'requested_formats': [premium, audio]}, None, '356'),
+            ('explicit standard override', info, '248', '248'),
+        )
+        for case, metadata, explicit, expected in cases:
+            with self.subTest(case=case):
+                capture.write_text('', encoding='utf-8')
+                settings = downloader.DownloadSettings(output=self.output, video_format=explicit)
+                result = self.invoke('download', 'https://www.youtube.com/watch?v=video123', 'no', 'no',
+                                     env={'TEST_ARGS': str(capture), 'TEST_INFO': json.dumps(metadata),
+                                          'TEST_OUTPUT': str(self.output)}, settings=settings)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                extraction, download = (json.loads(line) for line in capture.read_text(encoding='utf-8').splitlines())
+                selector = f'bv[format_id="{expected}"]+ba/b[format_id="{expected}"]'
+                self.assertEqual(extraction[extraction.index('-f') + 1], selector if explicit else 'bv*+ba/b')
+                self.assertEqual(download[download.index('-f') + 1], selector)
+                template = f'2024-02-03_01 Example/2024-02-03_01.f{expected}.%(ext)s'
+                self.assertEqual(download[download.index('-o') + 1], template)
+                self.assertEqual(original.read_bytes(), b'original-quality-media')
+                selected_path = original.with_suffix(f'.f{expected}.mkv')
+                self.assertEqual(selected_path.read_bytes(), b'selected-format-media')
+                manifest = json.loads(selected_path.with_suffix('.sources.json').read_text(encoding='utf-8'))
+                self.assertEqual(manifest['media']['path'], str(selected_path))
 
     def fake_subtitle_tool(self):
         self.executable('yt-dlp', """#!/usr/bin/env python3
