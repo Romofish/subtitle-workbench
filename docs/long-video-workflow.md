@@ -91,10 +91,33 @@ Reaction 画中画按原声和画面把现场对白、剧集对白分别成层�
 
 | 环节 | 默认负责方 | 具体边界与例外 |
 | --- | --- | --- |
-| 切片与人声预处理 | Codex/Claude | 按音质选 A/B，完成首段试跑、配对清单和工程验收。可复用已对齐的人声与同版工作片。 |
+| 切片与人声预处理 | Codex/Claude（A 类/多集）<br>Antigravity 顺手单脚本（B 类单集） | 按音质选 A/B，完成首段试跑、配对清单和工程验收。B 类干净单集由 Antigravity 一条 FFmpeg 脚本切出 4–5 分钟 480p 并验 0 ms 同步，直接衔接并行听译；A 类重 BGM 片场或多集批量由 Codex/Claude 后台跑，省多模态额度。 |
 | 原声听译与辨人 | 本期主译 | 手动交接可由 Gemini/Antigravity 做音画主译。单人委托由 Codex/Claude 按实际听音能力承接，仍缺直接回听的地方留在疑点表。 |
 | 花字粗标 | 本期主译 | 看画时记录花字的大致时码、位置与能确认的原字和译义，细字或闪字标记待回原画。 |
 | 花字精轴与字幕特效 | Codex/Claude | 从原片取实际分辨率的帧，定入出点、坐标、描边、动效及避让。制版后短试烧核对。 |
 | 译后筛查与回听 | Codex/Claude 筛查，具备音频输入的一方回听 | 英文只读筛查。能改变意思的差异回原声和上下文，仍无法确认的交 SE 复听。需要独立中文对照时按上文隔离。 |
 | 专名、梗与歌名查证 | Codex/Claude | 主译留下线索与原片时码，按一手出处查证。简单且影响首次理解的专名可在初译时查。 |
 | 合稿、压制验收与工具维护 | Codex/Claude | 检查整片 ASS、SRT 和各自 SE 书签。确认成片时从原片一次合成投稿 MP4，检查完整解码、同步、画面和 B 站投稿选项。 |
+
+### Antigravity 自动联动本机 Codex CLI（两段接力）
+
+在同时装有 Antigravity 与本机 `codex` CLI 的 Windows 或 macOS 设备上，可由 Antigravity 主控直接按以下四步自动完成整集校对稿，全程把 Codex 的纯文本/查证/制版消耗隔离在 Codex 自身额度内，零占用 Gemini 多模态额度：
+
+1. **轻量切片 + 并行原生听译（Antigravity）**：B 类素材按静默切点切出 4–5 分钟 480p 看画片（≤ 25 MB，0 ms 校验），并行派发独立干净上下文子代理直听直看。**各子代理一律输出片内时码**，由合并脚本按 `clip_start_sec` 精确回算原片绝对时码，避免心算偏移错误；落盘 `泰中对照_Gemini初译.tsv`、`花字粗标清单.tsv`、`待查与疑点清单.tsv`。
+2. **自动派发 Codex 第一阶段（查证 + 盲审筛选 + 抽帧精轴）**：通过 `codex exec` 非交互运行，输出 `Codex专名查证与译注.md`、`Codex中文修订建议.tsv`、`花字精轴方案.tsv`（含 1080p 原帧核字）及精简的 `待Gemini终裁清单.tsv`（把全片需回听项压缩到少量真分歧）。
+3. **精准原声终裁（Antigravity）**：仅为 `待Gemini终裁清单.tsv` 中的少量时码截取短窗 WAV（疑难处附 0.8× 慢放）直听拍板，落盘 `Gemini原声终裁结论.tsv`。
+4. **自动派发 Codex 第二阶段（合稿 + 导出 + 试烧抽帧）**：合入全部终裁结论，导出 `字幕校对/` 下的整片 ASS、纯对白 SRT 与 `.SE.bookmarks`，执行全帧 libass 渲染/字体零报错校验、抽取 4 张代表性 1080p 试烧静帧，并生成 `工作稿/B站投稿选项.md` 与更新 `制作笔记.md`。整片 MP4 等人工在 SE 听校定稿后再一次压制。
+
+**调用前提与跨平台命令**：
+- 本机 `codex --version` 须与桌面版缓存格式兼容（实测须 **≥ 0.175.0**；旧版如 `0.142.0` 读桌面版 `models_cache.json` 会报 `missing field base_instructions` 并触发账号模型不可用错误）。
+- 提示词经 UTF-8 文件由标准输入传给 `codex exec -`，通过 `--add-dir` 放开节目下载目录写权限，默认用 `-m gpt-6.2-sol -c model_reasoning_effort=xhigh`（需要更深推理时改 `ultra`）：
+
+```powershell
+# Windows (PowerShell)
+Get-Content -LiteralPath $promptFile -Raw -Encoding UTF8 | codex exec -m gpt-6.2-sol -c model_reasoning_effort=xhigh -C 'e:\SideJob\subtitle-workbench' --add-dir $epDir -s workspace-write -o $outMsg -
+```
+
+```bash
+# macOS (zsh / bash)
+codex exec -m gpt-6.2-sol -c model_reasoning_effort=xhigh -C "$REPO_DIR" --add-dir "$EP_DIR" -s workspace-write -o "$OUT_MSG" - < "$PROMPT_FILE"
+```

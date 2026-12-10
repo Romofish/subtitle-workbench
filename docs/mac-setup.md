@@ -37,3 +37,12 @@ Windows 负责 CUDA 分离、分人和批量听写。Mac 用项目 ZIP、同版�
 ```bash
 ssh -NT -L 127.0.0.1:8765:127.0.0.1:8765 用户@Windows的Tailscale主机名
 ```
+
+## MacBook 单机跑 Antigravity + Codex CLI 轻装流水线
+
+对于 **B 类原声清楚的节目 / 专访 / 室内 Vlog**（无需 CUDA 加速的 BS-RoFormer 全片人声分离），MacBook 可直接单机跑通完整双 Agent 轻装流程（`FFmpeg 切片 → Antigravity 并行听译 → 本机 Codex CLI 查证复核与制版 → Gemini 原声终裁 → SE 校对`）：
+
+1. **必备本地依赖**：确认 `ffmpeg`、`ffprobe`（如 `brew install ffmpeg`）、Python 3.10+ 及 `numpy`（用于 0 ms 音频互相关检验）在 `PATH` 可用。
+2. **升级并验证 Codex CLI**：运行 `codex --version` 确认 **≥ 0.175.0**（与桌面版缓存兼容），并用当前账号实测 `codex exec -m gpt-6.2-sol -c model_reasoning_effort=xhigh` 可正常返回。
+3. **目录与字体**：节目目录同样遵循 `中文字幕制作/{工作稿,字幕校对,最终交付}`；在 Mac 试烧或压制含微软雅黑／思源宋体的 ASS 时，先抽 1 帧确认字体加载无回退。
+4. **A 类重 BGM 素材分工**：需全片 BS-RoFormer 人声分离或批量 GPU 队列时，仍优先在 Windows（RTX 4070）完成分离后再交回 Mac 审阅。详细两段接力命令见[Antigravity 自动联动本机 Codex CLI](long-video-workflow.md#agent-division)。
