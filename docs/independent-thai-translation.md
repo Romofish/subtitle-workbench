@@ -1,14 +1,14 @@
-# Codex 单人本地泰译中
+# Codex/Claude 单人本地泰译中
 
-给 Codex 节目目录和翻译要求即可开工。一个会话可以顺序完成原声取证、中文翻译、校对稿导出和验证。有现成稿时保留原文件及书签，优先处理缺译、否定、人称、角色名和关键动词。首次下载公开模型后，下面的识别和导出均可离线运行。
+把节目目录和翻译要求交给 Codex/Claude，即可顺序做原声取证、中文翻译、校对稿导出和验证。有现成稿时保留原文件及书签，优先处理缺译、否定、人称、角色名和关键动词。首次下载公开模型后，下面的识别和导出均可离线运行。
 
 ## 一集怎样做完
 
-1. **找对音轨。** 用 FFprobe 列出原片的音轨、时长和起点，选同版泰语原声。先看一个有明确张口和收声的短样，分别查画面、音频是否能解码，以及本次会话能否实际接收音频。已有校对稿先存一份含书签的原样副本。强 BGM 或多人抢话处按场景准备配对的原声与分离人声，逐段记实际原片起点并检查偏移。[本机工具及对齐步骤](agent-audio-visual-runbook.md)
+1. **找对音轨。** 用 FFprobe 列出原片的音轨、时长和起点，选同版泰语原声。先看一个有明确张口和收声的短样，分别查能否解码画面和音频、本次会话能否实际听辨。只有直接回听过的区间记为听校。已有校对稿和书签先原样备份到本期工作稿。原声清楚时直接使用同版音画，重配乐或密集抢话处先配对原声与分离人声，逐段记实际原片起点并检查偏移。[本机工具及对齐步骤](agent-audio-visual-runbook.md)
 2. **第一遍从原声找话轮。** 从片头走到片尾，按场景逐段落盘。可以实际听音时先听写；会话仅能读文件、图像和识别结果时，先用泰语专训模型跑原声，把识别候选和词级时间放到相应镜头。对照近景口型、服装、场记动作、原片泰文字卡，分别记录角色台词、片场指令、演员闲聊、歌词和画面花字。切到听者反应镜头时，画面人物仍可能只在听。
 3. **复查会改变意思的词。** 把争议词及前后一句各自裁窗，在同一原片时码比较原声、人声、两种架构的泰文结果。再向前后移动窗边界，检查词是否落在本句、相邻话轮或重复拍摄的另一条里。一个识别器在八种声道上说出同一个词，只算一种模型；另一种模型返回相反意思时查看实际动作、泰文花字和上下文。音乐延续、重复套话和沉默都可能产生流畅的假句。VAD 起止及说话人聚类供定位。
 4. **逐轮译成中文。** 在当期工作稿「泰中对照.tsv」填写原片起点、终点、类别、说话人、泰文证据或候选、中文、备注。类别用 dialogue、song 或 screen，时码用 HH:MM:SS,mmm。原声只支持部分意思时，只取能独立成立且不会误导的那部分。无法确定否定、对象或应答方向时，保留泰文分歧和窄时段，中文留空，另入「待复核.tsv」。演戏时区分角色用名字自称和演员私下互称。英文参考轨只按项目已规定的条件逐段只读核对。[台词、称呼和分色](subtitle-workflow.md)
-5. **用整片时轴收尾。** 顺查片头、接缝、多人抢话、片尾；再反查中文稿中的关键动词是否有对应的泰文依据。区分真缺译、已有字幕覆盖的接缝、音乐或动作。先在新目录导出，逐一核对 SRT 对白与歌词、ASS 额外花字、两套书签的时间和行号。打开亮暗背景、泰文字卡、长句和抢话的代表画面试烧；保留调整后的 ASS、对应 SRT 和书签。交付前记录实际完成的听校范围、缺译数及投稿选项。确认投稿成片时再从原片压制。[SE 与交付](subtitle-workflow.md#validation)
+5. **用整片时轴收尾。** 顺查片头、接缝、多人抢话、片尾，再反查中文稿的关键动词是否有对应泰文依据。疑点窗含前后余量时核对整个窗的原稿话轮。先在本期工作稿下的新目录导出，核对 SRT 对白与歌词、ASS 花字、各自书签和人工修订。选亮暗背景、泰文字卡、长句和抢话的代表画面试烧。核对后将当前一套字幕和书签归入 `字幕校对/`，保留实际听校区间、缺译数及待核原因，随交付附投稿选项。确认投稿成片时再从原片压制。[SE 与交付](subtitle-workflow.md#validation)
 
 ## Windows 命令
 
@@ -26,7 +26,7 @@ python scripts/install_thai_asr.py --model thonburian
 
 下载器固定版本并校验每个文件的 SHA-256，重复运行会验证已下载文件。Typhoon INT8 权重约 138 MB，Thonburian Whisper large-v3 Q5_0 约 1.08 GB。源音频只交给本地进程。[Typhoon 原模型](https://huggingface.co/typhoon-ai/typhoon-asr-realtime) · [Typhoon ONNX，CC BY 4.0](https://huggingface.co/juti-ai/typhoon-asr-realtime-onnx) · [Thonburian 原模型](https://huggingface.co/biodatlab/whisper-th-large-v3-combined) · [Thonburian GGML，Apache 2.0](https://huggingface.co/Freitag621/thonburian-whisper-large-v3-ggml)
 
-以下用本机 EP.1 复现。换片时更改节目目录、原片文件和第一段时码。先用轻量的 Typhoon 取整段候选，需要第二架构时加泰语专训 Whisper。每次选择新输出名，原结果可与下一轮逐窗比对。
+以下用本机 EP.1 复现。换片时更改节目目录、原片文件和第一段时码。多音轨原片用 `--audio-track` 指定已核实的泰语音轨，它按音频流从 0 编号，对应 FFmpeg `0:a:N` 的 `N`。先用轻量的 Typhoon 取整段候选，需要第二架构时加泰语专训 Whisper。每次选择新输出名，原结果可与下一轮逐窗比对。
 
 ~~~powershell
 $ep = 'C:\Users\flora\Downloads\CH3Plus\2025-10-24_01 Behind the scene รักสุดท้าย My Safe Zone EP.1'
@@ -37,7 +37,9 @@ $ff = (Get-ChildItem (Join-Path $toolsDir 'ffmpeg') -Filter ffmpeg.exe -Recurse 
 $typhoon = '.workbench-data/models/typhoon-asr-th-int8'
 $whisper = Join-Path $toolsDir 'asr/bin/whisper-cli.exe'
 $thaiLarge = '.workbench-data/models/thonburian-th-large-v3/thonburian-large-v3-q5_0.bin'
-$runs = 'output/ep1-local-review'
+$runId = Get-Date -Format 'yyyyMMdd-HHmmss'
+$runs = Join-Path $work "本地泰译中/$runId"
+New-Item -ItemType Directory -Force -Path $runs | Out-Null
 
 python -X utf8 scripts/thai_audio_windows.py $media --span 0 120 --typhoon-model $typhoon --ffmpeg $ff --out "$runs/scene01.jsonl"
 python -X utf8 scripts/thai_audio_windows.py $media --span 112.62 114.83 --pad 0 --typhoon-model $typhoon --whisper-cli $whisper --whisper-model $thaiLarge --ffmpeg $ff --out "$runs/marriage.jsonl"
@@ -61,9 +63,11 @@ python -X utf8 scripts/suppress_repeating_music.py "$work/chunks/c03/original44k
 python -X utf8 scripts/thai_audio_windows.py "$runs/second-take.wav" --origin 344.6 --span 344.6 347.3 --pad 0 --typhoon-model $typhoon --zipformer-model 'output/speaker-diarization/zipformer-thai-int8' --ffmpeg $ff --out "$runs/second-take.jsonl"
 ~~~
 
-可选的 Qwen3-ASR ONNX 使用 --qwen-model 指定包含 tokenizer、conv_frontend.onnx 及 INT8 编解码器的目录。现用备用目录为 `.runtime/studio-audio/qwen3-asr-1.7b-int8`。重现实验需要旧 0.6B 时用 `py -3.11 scripts/install_thai_asr.py --model qwen06-legacy` 恢复已校验的版本。脚本为每个窗建立新识别流并指定 Thai。JSONL 保存原片范围、取样范围和 PCM 哈希，可回查各模型是否吃到同一段声音。数字全零的输入直接记为空。review_flags 标出重复词串及相对时长过长的候选，原文照存，实际的重复和笑场也要结合镜头判断。[sherpa-onnx 的 Qwen3-ASR 调用示例](https://github.com/k2-fsa/sherpa-onnx/blob/master/python-api-examples/offline-qwen3-asr-decode-files.py)
+需要模型对照时，可用 `--qwen-model` 指向备用的本地 Qwen3-ASR ONNX 目录，里面包含 tokenizer、`conv_frontend.onnx` 及 INT8 编解码器。当前备用目录为 `.runtime/studio-audio/qwen3-asr-1.7b-int8`，旧 0.6B 只在重现实验时用 `py -3.11 scripts/install_thai_asr.py --model qwen06-legacy` 恢复。Studio 的 Qwen-Audio 3.1 使用独立的百炼云端入口。[Studio 听写选项](local-studio.md)
 
-**导出一套新校对稿。** 从泰中对照表读取有中文的行。画面花字进 ASS，歌词和对白同时进 SRT 与 ASS。可选「书签」列只放希望在 SE 回查的问题，未提供这列时使用「备注」。有原片花字遮挡的行，可在「ASS排版」列写入试烧确认过的位置标签。已有单片样式可以用 --template 指定只有样式、尚未加入事件的 ASS 文件。已有 SE 人工排版时，先对照当前文件和原样备份再合入修订。
+脚本为每个窗建立新识别流并指定 Thai。JSONL 保存原片范围、取样范围和 PCM 哈希，可回查各模型是否读取同一段声音。数字全零的输入直接记为空。`review_flags` 标出连环重复及相对时长异常的候选，另看画面判断真实重复和笑场。[sherpa-onnx 的 Qwen3-ASR 调用示例](https://github.com/k2-fsa/sherpa-onnx/blob/master/python-api-examples/offline-qwen3-asr-decode-files.py)
+
+**导出一套新校对稿。** 从泰中对照表读取有中文的行。画面花字进 ASS，歌词和对白同时进 SRT 与 ASS。可选「书签」列只放希望在 SE 回查的问题，未提供这列时使用「备注」。有原片花字遮挡的行，可在「ASS排版」列写入试烧确认过的位置标签。已有单片样式可以用 `--template` 指定只有样式、尚未加入事件的 ASS 文件。`--out-dir` 使用本期工作稿下尚未建立的子目录。核对导出和已有手修稿，按片合入手改、归档上一套字幕和书签后，再将本期当前校对稿置于 `字幕校对/`。
 
 ~~~powershell
 python -X utf8 scripts/export_thai_review.py "$work/泰中对照.tsv" --duration '00:18:27,615' --name 'My Safe Zone EP01 花絮.zh-Hans' --out-dir "$runs/校对稿"

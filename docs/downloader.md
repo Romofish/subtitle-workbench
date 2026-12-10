@@ -1,8 +1,8 @@
 # 独立下载器
 
-用下载器获取原片、封面和带来源记录的字幕。Windows 与 Mac 共用下载和目录整理代码。[下载核心](../scripts/downloader.py) · [目录整理模块](../scripts/download_organizer.py)
+YouTube 和 CH3+ 下载器按片目归档原片、封面及带来源记录的字幕。Windows 与 Mac 共用下载和目录整理代码。X 帖子视频使用下文的独立入口。[下载核心](../scripts/downloader.py) · [目录整理模块](../scripts/download_organizer.py)
 
-## 从仓库根目录运行
+## YouTube 下载入口
 
 Windows 可以双击 `youtube_download.cmd` 后粘贴网址，或在 PowerShell 运行下列命令。将 `VIDEO_ID` 替换为实际视频 ID。
 
@@ -62,9 +62,21 @@ Windows 也可在 PowerShell 指定下载网址、预览或改用 Edge。
 
 Mac 使用 `python3 -m pip install playwright` 准备依赖，再以 `python3 -X utf8 scripts/ch3_download.py` 运行同一菜单。`--my-safe-zone` 使用[官方花絮 EP.1 的同系列列表](https://ch3plus.com/v/259146)，覆盖 EP.1–8。`--list-my-safe-zone` 可离线查看八集链接。播放授权过期时，重跑对应视频页获取新的播放清单。站点提供的字幕默认按语言独立保存为 SRT，也可用 `SUB_LANGS` 筛选。
 
+## X 帖子视频
+
+Windows 双击 [`x_download.cmd`](../x_download.cmd) 后粘贴 X 或 Twitter 帖子链接。帖子链接可下载其中的多个视频，链接带 `/video/N` 时可指定其中一条。用 Python 入口传入选项，Mac 用 `python3` 执行。需要 yt-dlp 和 FFmpeg。[X 下载脚本](../scripts/x_download.py)
+
+```powershell
+python -X utf8 scripts/x_download.py --check
+python -X utf8 scripts/x_download.py --simulate 'https://x.com/ACCOUNT/status/POST_ID'
+python -X utf8 scripts/x_download.py 'https://x.com/ACCOUNT/status/POST_ID'
+```
+
+默认写入系统下载目录的 `X/`，可用 `--output` 或 `X_DOWNLOAD_DIR` 指定目录。该入口按可用流的分辨率、码率、帧率选档，无需重编码。文件名包含帖子、视频和格式编号。要制作字幕时，按片目整理原片及原帖出处，再建本期制作目录。[每期制作目录](subtitle-workflow.md#production-layout)
+
 ## 节目日期、目录和封面
 
-每个视频使用一个目录。日期优先取标题或简介中能够明确辨认的播出日期，再依次取平台 `release_date`、`upload_date`。文本日期冲突时转用平台字段并记录冲突。缺少可靠日期则归为「节目日期未知」。平台首播、发布日期分别保留其来源，下载当天的日期不参与判断。
+YouTube 和 CH3+ 的每个视频使用一个目录。日期优先取标题或简介中能够明确辨认的播出日期，再依次取平台 `release_date`、`upload_date`。文本日期冲突时转用平台字段并记录冲突。缺少可靠日期则归为「节目日期未知」。平台首播、发布日期分别保留其来源，下载当天的日期不参与判断。
 
 同日按首次分配的顺序编号，目录名为 `节目日期_序号 原始节目名`。路径特殊字符会转换，超长标题按 UTF-8 字符边界截短，完整目录名上限 120 字节。无可用标题时目录只含日期及序号。下面的目录示例中，视频基名只含日期和序号。
 
@@ -103,7 +115,7 @@ YouTube/
 
 ## 同步与复验
 
-两平台均需 `scripts/downloader.py` 和 `scripts/download_organizer.py`，保持目录结构。Mac 加上 `youtube_download.command`。Windows 加上 `youtube_download.cmd`、`youtube_download.ps1`、`scripts/windows_environment.py`。仍在使用 `workbench.cmd download` 或 `workbench.ps1 download` 的 Windows 机器另带这两个兼容入口。[跨平台交接](subtitle-workflow.md#cross-platform-sync)
+同步 YouTube 下载器时，两平台均需 `scripts/downloader.py` 和 `scripts/download_organizer.py`，并保持目录结构。Mac 加上 `youtube_download.command`。Windows 加上 `youtube_download.cmd`、`youtube_download.ps1`、`scripts/windows_environment.py`。仍在使用 `workbench.cmd download` 或 `workbench.ps1 download` 的 Windows 机器另带这两个兼容入口。使用 X 下载器时还要同步 `scripts/x_download.py`，Windows 双击入口另带 `x_download.cmd`。[跨平台交接](subtitle-workflow.md#cross-platform-sync)
 
 下面的 Windows 命令使用全局 Python 检查目录、来源和各入口参数，再用本机 HTTP 测试素材完成一次下载。
 

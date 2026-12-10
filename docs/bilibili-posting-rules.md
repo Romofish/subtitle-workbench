@@ -13,12 +13,11 @@
 
 ## 原片备注
 
-简介中的原片备注以后统一固定使用下列两行纯文本格式（不要改写、合并成一行或改用 Markdown 链接）；发布方与原片标题照原片保留大小写、方括号和标点（核对当期 `.download.json` 或原发布页），当期只替换发布方、标题和链接：
+在交付的投稿选项 Markdown 中，原片备注独立成一行，使用 `原片：发布方 · 原片标题 [完整原链接](完整原链接)`。链接显示文本和链接目标都填写同一个完整 URL。发布方与原片标题保留原有的大小写、方括号和标点，按当期 `.download.json` 或原发布页核对。
 
-```text
-原片：3Plus · [LENA & MIU GIRLS NIGHT OUT BIRTHDAY PARTY] - All because of You
-https://www.youtube.com/watch?v=zcR6oBYnP4Q
-```
+原片：3Plus · \[LENA & MIU GIRLS NIGHT OUT BIRTHDAY PARTY\] - All because of You [https://www.youtube.com/watch?v=zcR6oBYnP4Q](https://www.youtube.com/watch?v=zcR6oBYnP4Q)
+
+如果投稿页只接受纯文本，复制这一行显示出来的文字和完整 URL，作为独立一行粘贴。
 
 ## 本账号成片的角标
 

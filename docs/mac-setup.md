@@ -20,6 +20,8 @@ Windows 的 cuBLAS 配置依赖 NVIDIA GPU。Mac 需要在 SE 中选择本机可
 
 入口使用 Python 3.10+，可从 Homebrew 或系统全局安装查找。需要指定时，用 `DOWNLOADER_PYTHON` 设置解释器的完整路径。`--check` 检查本地依赖，`--simulate` 请求视频元数据并预览节目目录。依赖、实际下载归档规则及返回结果见[独立下载器](downloader.md)。
 
+CH3+ 和 X 可分别使用 `scripts/ch3_download.py` 和 `scripts/x_download.py` 的 Python 入口。按各入口说明准备依赖。[CH3+ 下载](downloader.md#ch3-视频与my-safe-zone花絮) · [X 帖子视频](downloader.md#x-帖子视频)
+
 ## 接收 Windows 工作稿
 
 - 接收代码时检查内容差异和未跟踪文件。保留 `.gitattributes`，确认 `.command` 文件为 LF 行尾且有执行权限。手工拷贝丢失执行位时，在仓库根目录运行 `chmod +x youtube_download.command`。[跨平台交接](subtitle-workflow.md#cross-platform-sync)
@@ -30,4 +32,8 @@ Windows 的 cuBLAS 配置依赖 NVIDIA GPU。Mac 需要在 SE 中选择本机可
 
 Windows 负责 CUDA 分离、分人和批量听写。Mac 用项目 ZIP、同版原片和带书签的 ASS／SRT 轻量审阅。在 Mac 恢复为新项目后按 SHA-256 重关联媒体，核对字体、画幅和首尾时轴。制作总库随仓库同步；声纹库、账户密钥及整机数据库备份留在 Windows。SE 改稿连同书签和对应的交付基线一起交回。
 
-在已配置 Tailscale 和 SSH 的两台设备间，可在 Mac 运行 `ssh -NT -L 127.0.0.1:18765:127.0.0.1:18765 用户@Windows的Tailscale主机名`，再用浏览器打开 [本机 Studio](http://127.0.0.1:18765)。两端端口按 Windows 启动器实际显示值设置为相同值。这样 Studio 可继续监听 Windows 回环地址。
+在已配置 Tailscale 和 SSH 的两台设备间，先看 Windows 启动器显示的端口。下例用 Windows 默认端口 8765，Mac 浏览器访问 [本机 Studio](http://127.0.0.1:8765)。如果 Windows 显示 18765，只需把转发命令末尾的目标端口改为 18765。
+
+```bash
+ssh -NT -L 127.0.0.1:8765:127.0.0.1:8765 用户@Windows的Tailscale主机名
+```

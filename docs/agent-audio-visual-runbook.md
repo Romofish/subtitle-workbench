@@ -1,16 +1,11 @@
 # 初版制作工具调用与音画双向测试手册
 
-本手册面向在本机 Windows 上执行初版听写、人声分离与质检的 AI Agent（如 GPT-Terra / Codex）及本地脚本流程，配合[字幕制作流程](subtitle-workflow.md)、[长片切段与回并](long-video-workflow.md)与[Windows 工具与操作](windows-setup.md)使用。
+Codex/Claude 可按本手册在 Windows 预处理、辅助听写和验收。制作范围以本期委托为准，搭配[字幕制作流程](subtitle-workflow.md)、[长片切段与回并](long-video-workflow.md)与[Windows 工具与操作](windows-setup.md)使用。
 
-> **执行铁律（跑预处理前必须遵守）**
-> 1. 用户只委托预处理时，输出完整解码参考、按区间切片、配对人声、对齐检验及清单。用户委托 Codex 翻译时，完成这些步骤后继续做泰文听写候选、说话人核对、中文初译和字幕交付。操作见[单人本地泰译中](independent-thai-translation.md)。
-> 2. **轻量看画工作片体积铁律**：供多模态模型观看的视频切片必须压至 **480p、CRF 28、AAC 96k**（每段约 2 分钟，单文件严格控制在 **≤ 25 MB**，严禁 ≥ 50 MB，绝对禁止接近或超过 100 MB）。
-> 3. 严禁猜测工具路径或用系统 CPU 硬跑人声分离，必须调用下表指定的便携工具和 RTX 4070 CUDA 环境。
-> 4. 严禁把 30–60 分钟整片音轨一次性塞进人声分离；必须按场景/话轮分段处理（每段约 2 分钟，前后各留 2 秒重叠），先拿 **1 段试跑并通过音画双向测试**，再批量跑其余分段。
-> 5. 严禁只听人声分离轨定稿：BS-RoFormer 会削弱部分极轻声、气音、合唱与抢话句尾，**必须成对保留 `original44k.wav` 与 `vocals44k.wav` / `vocals16k.wav`**，疑难处回原声复核。
-> 6. 严禁用英文轨生成转写、初译、补词或校时；英文轨仅在原声仍无法辨认或独立初译后做逐段只读对照。
-> 7. 手动交给 Gemini 独立听译时，从同版原片准备 P 编号看画片及原声，原样附上下载时保存的随片英文字幕供只读复核，工作台的既有稿件和人物标记留在本机。[独立手动交接](long-video-workflow.md#独立手动交接原声与随片英文) 走 Studio 内置交接时，在工作台确认内容切点、勾选参考材料，再按段发送或直连。[Studio 内置交接](long-video-workflow.md#studio-内置交接)
-> 8. 产出的中间文件、切片、人声轨与对齐报告统一写入该期 `中文字幕制作/工作稿/`，不污染 `字幕校对/` 和 `最终交付/`。
+- **先判定待处理区间的音质。** B 类原声清楚，预处理以轻量看画片、同步报告和分节清单为主。A 类强配乐、现场嘈杂或轻声抢话较多，先验证一段分离效果，再覆盖需要分离的区间。全片都受影响时按话轮分段覆盖，复用已校验的人声轨。单段配对保留 `original44k.wav` 和 `vocals44k.wav`，16 kHz 人声按候选工具需要生成。初译和争议最终回同版原声，分离轨用于局部对照。
+- **先试一段再批量切。** 看画片优先用 480p H.264、CRF 28、AAC 96k，逐件核实大小不超过 25,000,000 字节。超限先试 CRF 30，仍超限就按完整话轮缩段。具体分段长度看[手动交接](long-video-workflow.md#manual-handoff)和 [Studio 内置交接](long-video-workflow.md#studio-内置交接)，适用时先试读工作片。
+- **按委托交接。** 只做预处理时，媒体和工程记录齐备后交主译。独立手动包原样附同版英文 SRT（如有），按[英文轨规则](subtitle-workflow.md#translation-quality)只读复核。花字截图、分离音频和泰文候选按实际疑点选配。直接委托 Codex/Claude 翻译时，继续完成[单人本地泰译中](independent-thai-translation.md)。
+- **工程与内容分别记账。** 切片、人声轨、清单及对齐报告写到对应下载目录的 `中文字幕制作/工作稿/`。汇报媒体检查和实际听校覆盖，保留未核实的发言、受话人和语气。
 
 ---
 
@@ -22,7 +17,7 @@
 | --- | --- | --- | --- |
 | 媒体探测 / 切片 / 抽音 / 截帧 / 压制 | FFmpeg 9.0.2 & ffprobe | `%LOCALAPPDATA%\Programs\SubtitleWorkbench\ffmpeg\ffmpeg-9.0.2-essentials_build\bin\ffmpeg.exe`（同目录 `ffprobe.exe`） | 所有切工作片、抽音轨、抽帧比对和硬烧成片都必须先将此目录加入当前会话 `PATH`。 |
 | 人声分离（重 BGM / 嘈杂 / 抢话） | `audio-separator`（BS-RoFormer） | 程序：`%LOCALAPPDATA%\Programs\SubtitleWorkbench\vocal-separator\venv\Scripts\audio-separator.exe`<br>模型目录：`%LOCALAPPDATA%\Programs\SubtitleWorkbench\vocal-separator\models`<br>模型：`model_bs_roformer_ep_317_sdr_12.9755.ckpt` | 必须喂 **44.1 kHz 双声道 16-bit PCM WAV**，且带 `--single_stem Vocals --output_format WAV --use_autocast`。禁止直接喂 MKV/MP4 或整部超长视频。 |
-| 本地泰语 ASR（命令行批量） | Whisper CPP（CUDA） | 程序：`%LOCALAPPDATA%\Programs\SubtitleWorkbench\asr\bin\whisper-cli.exe`<br>模型：`%LOCALAPPDATA%\Programs\SubtitleWorkbench\asr\models\ggml-large-v3-turbo-q5_0.bin` | 喂 **16 kHz 单声道 16-bit PCM WAV**，固定 `-l th`。人声轨和原声轨分别留存识别稿，标注所用音频来源。 |
+| 泰语 ASR 辅助 | Typhoon、Thonburian Whisper 或现有 Whisper CPP | [单人本地泰译中](independent-thai-translation.md#windows-命令)列有模型和命令 | 只用所需引擎，根据原声覆盖和疑点决定范围。Whisper CPP 示例用 16 kHz 单声道 16-bit PCM WAV，固定 `-l th`。记录输入媒体、原片时码和模型。 |
 | 说话人换人候选 | `speaker_diarization.py`（sherpa-onnx 2.0.3） | 脚本：`scripts/speaker_diarization.py`<br>运行库与模型：`output/speaker-diarization/`（`packages`、`sherpa-onnx-pyannote-segmentation-3-0/model.onnx`、`3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx`） | 输入必须为 **16 kHz 单声道 16-bit PCM WAV**，传 `--offset <原片起点秒>`。只输出 `speaker_00` 等换人候选，最终人名必须靠画面+原声核实。 |
 | 音画对齐检验 | 全局 Python 3.11 + NumPy | `python`（系统 3.11，含 `numpy`） | 用于自动计算切片、人声轨、试烧成片与原片之间的毫秒级延迟（`lag_ms`）和波形相关系数。 |
 | 场景边界参考（可选） | LosslessCut | `%LOCALAPPDATA%\Programs\SubtitleWorkbench\LosslessCut\LosslessCut.exe` | **仅用于人工看场景边界和导出切点 CSV**。禁止直接拿无损关键帧剪切产物做零起点精确校时片。 |
@@ -30,27 +25,35 @@
 
 ### 启动前自检（Preflight）
 
-抽音与直接听辨分别检查。FFmpeg 抽取 5–10 秒原声，先用 `ffprobe` 核对音频流和时长，再用本机 ASR 验证能从该文件读出语音。如果本次会话提供音频输入，再用同一小样确认模型能实际接收音频。播放器能打开 WAV、命令能读取文件、ASR 已出泰文，是三个可分别记录的结果。若会话丢弃音频输入，继续保留同版原声与分离人声，用原声转写和画面完成可判断的初译。将需直接辨词、辨人、辨语气的片段按原片时码留给具备音视频输入的复核方。只有实际回听的区间才记为听校完成。
+抽音与直接听辨分别检查。用 FFmpeg 抽取 5–10 秒原声，再用 `ffprobe` 核对音频流和时长。本次需做听译时，用同一小样确认会话能实际接收音频和画面。需要用 ASR 时，另确认模型能从该文件读取泰语候选。当前会话无法听音时，可用泰语候选和画面完成可判断的初译，将需直接辨词、辨人、辨语气的片段按原片时码留给能听音的复核方。只有实际回听的区间才记为听校完成。
 
-每次开工先跑一遍下列 PowerShell 自检；任一项失败立即停下排查，不要硬跑后续步骤：
+切片和同步检验先检查 FFmpeg、FFprobe、Python 和 NumPy。盘点实际会用的工具，分离和 ASR 各自自检。如果受限会话里的 `%LOCALAPPDATA%` 被重定向，用 `WORKBENCH_TOOLS_DIR` 指向实际安装目录。
 
 ```powershell
 $tools = if ($env:WORKBENCH_TOOLS_DIR) { $env:WORKBENCH_TOOLS_DIR } else { Join-Path $env:LOCALAPPDATA 'Programs\SubtitleWorkbench' }
 $ffbin = (Get-ChildItem -LiteralPath (Join-Path $tools 'ffmpeg') -Filter ffmpeg.exe -Recurse | Select-Object -First 1).DirectoryName
+if (!$ffbin -or !(Test-Path -LiteralPath (Join-Path $ffbin 'ffprobe.exe'))) {
+    throw '请先确认 FFmpeg 和 FFprobe 的实际安装路径。'
+}
 $env:PATH = "$ffbin;$env:PATH"
+& ffmpeg -version | Select-Object -First 1
+& ffprobe -version | Select-Object -First 1
+python -c "import numpy; print('Python NumPy OK:', numpy.__version__)"
+if ($LASTEXITCODE -ne 0) { throw '无法加载 NumPy。' }
+```
 
+需要 BS-RoFormer 时再检查分离工具、模型和 CUDA。
+
+```powershell
 $sepExe   = Join-Path $tools 'vocal-separator\venv\Scripts\audio-separator.exe'
 $sepPy    = Join-Path $tools 'vocal-separator\venv\Scripts\python.exe'
 $sepModel = Join-Path $tools 'vocal-separator\models\model_bs_roformer_ep_317_sdr_12.9755.ckpt'
-$whisper  = Join-Path $tools 'asr\bin\whisper-cli.exe'
-$wModel   = Join-Path $tools 'asr\models\ggml-large-v3-turbo-q5_0.bin'
 
-foreach ($p in @("$ffbin\ffmpeg.exe", "$ffbin\ffprobe.exe", $sepExe, $sepModel, $whisper, $wModel)) {
-    if (-not (Test-Path -LiteralPath $p)) { throw "缺少必需工具或模型: $p" }
+foreach ($path in @($sepExe, $sepPy, $sepModel)) {
+    if (!(Test-Path -LiteralPath $path)) { throw "缺少分离工具或模型：$path" }
 }
-& ffmpeg -version | Select-Object -First 1
 & $sepPy -c "import torch; assert torch.cuda.is_available(), 'CUDA 不可用'; print('CUDA OK:', torch.cuda.get_device_name(0))"
-python -c "import numpy; print('Python NumPy OK:', numpy.__version__)"
+if ($LASTEXITCODE -ne 0) { throw '分离环境 CUDA 自检失败。' }
 ```
 
 在 Windows 受限工作区，若 BS-RoFormer 加载完成后卡在读取 PCM，检查堆栈是否停在 `numba.core.caching` 的临时文件创建。处理《爱的港湾》EP.3、EP.4 时，将 `NUMBA_CACHE_DIR` 设为工作区内的可写目录，并把 `NUMBA_CACHE_LOCATOR_CLASSES` 设为 `UserProvidedCacheLocator`，随后同一模型从原片分段继续在 CUDA 上运行。只在启动这批分离任务的终端中设置这两个环境变量。
@@ -67,54 +70,69 @@ python -c "import numpy; print('Python NumPy OK:', numpy.__version__)"
 
 ---
 
-## 3. 标准预处理流程：探测 → 切片 → 人声分离 → 建清单
+## 3. 探测、切片与分节清单
 
-以下步骤全部在当前节目目录的 `中文字幕制作/工作稿/` 下执行（以单段试跑 `c01` 为例，试跑通过后再按 `分节.tsv` 循环批处理）。
+以下命令以首段 `P001` 为例。产物写入本期 `中文字幕制作/工作稿/`，试跑通过后按分节清单处理其余段。
 
 ### Step 1：先用 `ffprobe` 确认原片参数与泰语音轨
 
 ```powershell
 $src = 'C:\Users\flora\Downloads\YouTube\你的节目目录\原片.mkv'
-ffprobe -v error -show_entries 'format=duration:stream=index,codec_type,codec_name,sample_rate,channels,r_frame_rate,start_time:stream_tags=language,title' -of json $src
+ffprobe -v error -show_entries 'format=duration:stream=index,codec_type,codec_name,width,height,sample_rate,channels,r_frame_rate,start_time:stream_tags=language,title' -of json $src
 ```
 
-确认：视频流编号（通常 `0:v:0`）、泰语原声音轨编号（通常 `0:a:0`）、帧率、分辨率与总时长，并记入 `工作稿/制作笔记.md`。
+在 `工作稿/制作笔记.md` 记原片版本、所选画面、泰语流的绝对 `index`、帧率、分辨率与时长。先听确认音轨，EP.1 有泰语原声被标为 `eng` 的实例。
 
-### Step 2：同一起点精确切出「看画工作片」与「44.1 kHz 原声 WAV」
+### Step 2：切出轻量看画片
 
-注意：`-ss` 与 `-t` 必须完全一致，重编码输出保证 `video.start_time == 0` 且 `audio.start_time == 0`：
+按分节清单预定的实际起止切片，夹在原片范围内，末段按剩余时长取值。示例沿用 Studio v4 看画编码，无损原声另按需抽取。横版或竖版都保持原画幅比例，设定输出高为 480。首段从零开始时省略 `-ss`，避免部分 Opus 原片首段触发寻址前滚差异。旧命令使用 `-avoid_negative_ts make_zero` 时曾测得偏移，当前命令切完仍逐段验收。
 
 ```powershell
-$workDir   = 'C:\Users\flora\Downloads\YouTube\你的节目目录\中文字幕制作\工作稿\chunks'
-$vocalsDir = Join-Path $workDir 'vocals'
-New-Item -ItemType Directory -Force -Path $workDir, $vocalsDir | Out-Null
+$workRoot = Join-Path (Split-Path -LiteralPath $src) '中文字幕制作\工作稿'
+$chunkId = 'P001'
+$workDir = Join-Path $workRoot "分节媒体\$chunkId"
+New-Item -ItemType Directory -Force -Path $workDir | Out-Null
 
-$chunkId  = 'c01_0000_0200'
-$startSec = 0.0      # 原片实际起点（秒），例如第二段重叠 2 秒则写 118.0
-$durSec   = 124.0    # 实际切出时长（秒），含尾部重叠
+$thaiStream = 2  # 换为 ffprobe 中已确认的绝对 index
+$startSec = 0.0  # 实际起点，含可能的前余量
+$durSec = 122.0  # 实际工作片时长，含余量，本例正文 120 秒
+$invariant = [Globalization.CultureInfo]::InvariantCulture
+$seekArgs = if ($startSec -gt 0) { @('-ss', $startSec.ToString('F3', $invariant)) } else { @() }
+$duration = $durSec.ToString('F3', $invariant)
+$samples = [int64][Math]::Round($durSec * 48000)
+$clipMp4 = Join-Path $workDir "$chunkId.preview.mp4"
 
-$clipMp4  = Join-Path $workDir "$chunkId.mp4"
-$origWav  = Join-Path $workDir "$chunkId.orig44k.wav"
-
-# 1) 看口型/辨画面/核花字的轻量工作片（精确寻址重编码，零起点）
-# 实测提示（EP.5 Reaction）：若源片为 Opus/AAC 且 `-ss` 非 0，`libx264` 默认 B-frames 与 `-avoid_negative_ts make_zero`
-# 易带来约 80 ms 视频起点偏移与 ~21 ms AAC priming 延迟；可改用 `-vf "scale=-2:480,setpts=PTS-STARTPTS" -af "asetpts=PTS-STARTPTS" -bf 0`
-# （省略 `-avoid_negative_ts make_zero`），首段从 0 起播时亦可直接混入已校准的 `P001.original.flac`，确保 `start_time=0.0` 与 `|lag_ms| <= 1 ms`。
-ffmpeg -v error -nostdin -y -ss $startSec -i $src -t $durSec `
-    -map 0:v:0 -map 0:a:0 -vf 'scale=960:-2' `
-    -c:v libx264 -preset ultrafast -crf 22 -pix_fmt yuv420p `
-    -c:a aac -b:a 192k -ar 48000 -ac 2 -avoid_negative_ts make_zero $clipMp4
-
-# 2) 与工作片严格同起止的 44.1 kHz 双声道 PCM 原声（专供 BS-RoFormer 与原声回听）
-ffmpeg -v error -nostdin -y -ss $startSec -i $src -t $durSec `
-    -map 0:a:0 -ac 2 -ar 44100 -c:a pcm_s16le $origWav
+if (Test-Path -LiteralPath $clipMp4) { throw '工作片已存在，请先核对当前试跑文件。' }
+foreach ($quality in @(28, 30)) {
+    $candidate = Join-Path $workDir "$chunkId.preview.crf$quality.mp4"
+    ffmpeg -v error -nostdin -n @seekArgs -i $src -t $duration `
+        -map 0:v:0 -map "0:$thaiStream" -sn -dn `
+        -vf "scale=w='max(2,round(480*dar/2)*2)':h=480,setsar=1" `
+        -c:v libx264 -preset veryfast -crf $quality -pix_fmt yuv420p -bf 0 `
+        -af "aresample=48000:async=1:first_pts=0,apad,atrim=end_sample=$samples,asetpts=PTS-STARTPTS" `
+        -ac 2 -c:a aac -b:a 96k -movflags +faststart $candidate
+    if ($LASTEXITCODE -ne 0) { throw '工作片编码失败。' }
+    if ((Get-Item -LiteralPath $candidate).Length -le 25000000) {
+        Move-Item -LiteralPath $candidate -Destination $clipMp4
+        break
+    }
+}
+if (!(Test-Path -LiteralPath $clipMp4)) { throw '看画片超过 25 MB，请按完整话轮缩短本段后重新试跑。' }
 ```
 
-### Step 3：运行 BS-RoFormer 提取纯净人声（RTX 4070 CUDA）
+### Step 3：需要时抽取原声并分离人声（RTX 4070 CUDA）
+
+B 类可直接登记清单。A 类需要分离的区间用与看画片相同的实际起止和泰语流抽取原声。
 
 ```powershell
 $tools   = if ($env:WORKBENCH_TOOLS_DIR) { $env:WORKBENCH_TOOLS_DIR } else { Join-Path $env:LOCALAPPDATA 'Programs\SubtitleWorkbench' }
 $sepRoot = Join-Path $tools 'vocal-separator'
+$origWav = Join-Path $workDir 'original44k.wav'
+$vocalsDir = $workDir
+
+ffmpeg -v error -nostdin -n @seekArgs -i $src -t $duration `
+    -map "0:$thaiStream" -ac 2 -ar 44100 -c:a pcm_s16le $origWav
+if ($LASTEXITCODE -ne 0) { throw '原声抽取失败。' }
 
 & "$sepRoot\venv\Scripts\audio-separator.exe" $origWav `
     --model_file_dir "$sepRoot\models" `
@@ -123,129 +141,142 @@ $sepRoot = Join-Path $tools 'vocal-separator'
     --output_format WAV `
     --output_dir $vocalsDir `
     --use_autocast
+if ($LASTEXITCODE -ne 0) { throw '人声分离失败。' }
 ```
 
-分离完成后，在 `$vocalsDir` 会生成 `c01_0000_0200.orig44k_(Vocals)_model_bs_roformer_ep_317_sdr_12.9755.wav`。**立刻将其重命名为规范路径** `$chunkId.vocals44k.wav`，并保留 `$origWav` 配对，随后为 ASR / 说话人检测另转一份 16 kHz 单声道 WAV：
+把输出的 `original44k_(Vocals)_model_bs_roformer_ep_317_sdr_12.9755.wav` 重命名为 `vocals44k.wav`，与原声配对保存。使用需要 16 kHz 输入的 ASR 或分人工具时再转一份。
 
 ```powershell
-$vocalWav = Join-Path $vocalsDir "$chunkId.vocals44k.wav"
-$asrWav   = Join-Path $vocalsDir "$chunkId.vocals16k.wav"
-ffmpeg -v error -nostdin -y -i $vocalWav -ac 1 -ar 16000 -c:a pcm_s16le $asrWav
+$vocalWav = Join-Path $vocalsDir 'vocals44k.wav'
+$asrWav = Join-Path $vocalsDir 'vocals16k.wav'
+ffmpeg -v error -nostdin -n -i $vocalWav -ac 1 -ar 16000 -c:a pcm_s16le $asrWav
 ```
 
 ### Step 4：生成配对清单（`工作稿/分节.tsv`）
 
-每段必须写一行到 `工作稿/分节.tsv`（UTF-8，Tab 分隔）：
+在 `工作稿/分节.tsv` 每段写一行（UTF-8 TSV），记录正文起止、工作片在原片的实际起点与时长、原片泰语流号、文件及验收记录。工作片实际终点为 `orig_start_sec + clip_dur_sec`。B 类未生成的配对 WAV 留空。独立手动交接可将同一份清单复制为包内 `00_分节与时间对照.tsv`，按包内相对路径更新文件列，核对时码字段一致。Studio 生成的原生清单按其版本保留。
 
 ```tsv
-chunk_id	scene	assign_start_sec	assign_end_sec	orig_start_sec	clip_dur_sec	clip_mp4	orig_wav	vocal_wav	sync_lag_ms	sync_corr	status
-c01_0000_0200	开场	0.0	120.0	0.0	124.0	chunks/c01_0000_0200.mp4	chunks/c01_0000_0200.orig44k.wav	chunks/vocals/c01_0000_0200.vocals44k.wav	0.0	0.9994	verified
+chunk_id	scene	assign_start_sec	assign_end_sec	orig_start_sec	clip_dur_sec	source_audio_stream	clip_mp4	orig_wav	vocal_wav	sync_report	status
+P001	开场	0.0	120.0	0.0	122.0	2	分节媒体/P001/P001.preview.mp4	分节媒体/P001/original44k.wav	分节媒体/P001/vocals44k.wav	分节媒体/P001/sync.json	verified
 ```
 
-> **时码回算铁律**：片段内所有字幕与说话人候选时间，统一按 **`原片时码 = orig_start_sec + 片段内时码`** 还原，并用 `assign_start_sec` ~ `assign_end_sec` 处理相邻分段重叠区去重。
+片内时码按 **`原片时码 = orig_start_sec + 片内时码`** 回算一次。已标原片时码的稿件直接并入；以正文范围分工，并回听交界处决定完整话轮归属。
 
 ---
 
 ## 4. 音画双向测试（工程层 + 内容层）
 
-任何切片、人声分离轨、初译底稿或试烧成片，必须完成下面两层双向测试并留存记录。
+预处理交付完成工程验收。涉及转写、辨人、翻译或成片时，另记录实际做过的听校与画面检查。
 
 ### A. 工程层音画同步测试（机器硬验收，不通过不得进入下一环节）
 
 #### 1) 封装起点、时长与完整解码检查
 
-对每个工作片 `clipMp4`、原声 `origWav`、分离人声 `vocalWav`（以及最终试烧/成片 MP4）检查：
+核对工作片的音视频封装起点与预定工作片时长。已抽取配对的原声或人声时，另核对两条 WAV 的时长及完整解码。试烧和成片按实际定剪时长检查。
 
 ```powershell
-# 1. 检查音视频流 start_time 均为 0.000000，且时长误差 <= 50 ms
+# 各工作片检查大小、封装起点、时长和完整解码
+(Get-Item -LiteralPath $clipMp4).Length
 ffprobe -v error -show_entries 'format=duration:stream=codec_type,start_time,nb_frames,duration' -of json $clipMp4
-ffprobe -v error -show_entries 'format=duration:stream=sample_rate,channels' -of json $origWav
-ffprobe -v error -show_entries 'format=duration:stream=sample_rate,channels' -of json $vocalWav
+ffmpeg -v error -xerror -nostdin -i $clipMp4 -map 0:v:0 -map 0:a:0 -f null -
+if ($LASTEXITCODE -ne 0) { throw '看画片完整解码失败。' }
 
-# 2. 完整解码零错误检查（有任意输出即不合格）
-ffmpeg -v error -i $clipMp4 -f null -
+# 仅已抽取的 WAV 需要此项
+foreach ($wav in @($origWav, $vocalWav)) {
+    if (!$wav -or !(Test-Path -LiteralPath $wav)) { continue }
+    ffprobe -v error -show_entries 'format=duration:stream=sample_rate,channels' -of json $wav
+    ffmpeg -v error -xerror -nostdin -i $wav -map 0:a:0 -f null -
+    if ($LASTEXITCODE -ne 0) { throw "音轨完整解码失败：$wav" }
+}
 ```
 
-**合格标准**：
-- `video.start_time == 0.000000` 且 `audio.start_time == 0.000000`；
-- `clipMp4`、`origWav`、`vocalWav` 三者 `duration` 相互误差 `<= 0.05 s`；
-- 完整解码退出码为 `0` 且 stderr 为空。
+工作片不超过 25,000,000 字节，音视频流的 `start_time` 都为零，媒体时长与计划时长相差不超过 50 ms。对已生成的配对 WAV 用同一时长基准。完整解码退出码为 0 且 stderr 为空。若末段到实际片尾、音轨有缺口或预定起点落在两帧之间，先用原片帧和声音事件确认实际范围，再修正清单或切点。
 
-#### 2) 音频互相关零偏移测试（验证切片、人声分离、试烧零漂移）
+#### 2) 抽样测量音频滞后与相关性
 
-将下面脚本保存为本期 `工作稿/check_av_sync.py`（仅依赖全局 Python + NumPy + FFmpeg），对「原片对应区间 vs 工作片」「原片对应区间 vs 人声分离轨」「原片 vs 试烧成片」跑毫秒级延迟与相关系数检验：
+将下面脚本保存为本期 `工作稿/check_av_sync.py`（Python、NumPy、FFmpeg）。`--source-audio` 与 `--target-audio` 接受各自的 FFmpeg 流选择器，例如 `0:2` 为文件内绝对流编号 2，`0:a:0` 为第一条音轨。测量时在 `-i` 之后用 `-ss` 从解码音频取窗，避免压缩流快速寻址影响抽样波形。长片靠后的抽查窗耗时会增加。[Reaction 复测](workflow-validation.md#切片与同步示例复验--2026-12-10)
 
 ```python
-import argparse, json, subprocess, tempfile
-from pathlib import Path
-import wave
+import argparse
+import json
+import subprocess
+
 import numpy as np
 
-def load_mono_16k(media_path: str, start_sec: float, dur_sec: float) -> np.ndarray:
-    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
-        tmp_path = Path(tmp.name)
-    try:
-        cmd = [
-            "ffmpeg", "-v", "error", "-nostdin", "-y",
-            "-ss", f"{start_sec:.3f}", "-i", media_path, "-t", f"{dur_sec:.3f}",
-            "-map", "0:a:0", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(tmp_path),
-        ]
-        subprocess.run(cmd, check=True)
-        with wave.open(str(tmp_path), "rb") as w:
-            data = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(np.float64)
-        return data / 32768.0
-    finally:
-        tmp_path.unlink(missing_ok=True)
+
+def load_mono_16k(path: str, audio_map: str, start_sec: float, duration: float) -> np.ndarray:
+    seek = ["-ss", f"{start_sec:.3f}"] if start_sec > 0 else []
+    command = [
+        "ffmpeg", "-v", "error", "-nostdin", "-i", path, *seek,
+        "-t", f"{duration:.3f}", "-map", audio_map, "-ac", "1", "-ar", "16000",
+        "-c:a", "pcm_s16le", "-f", "s16le", "pipe:1",
+    ]
+    pcm = subprocess.run(command, check=True, stdout=subprocess.PIPE).stdout
+    return np.frombuffer(pcm, dtype="<i2").astype(np.float64) / 32768.0
+
 
 def measure_lag(ref: np.ndarray, cand: np.ndarray, sr: int = 16000, max_lag_ms: int = 500):
     n = min(len(ref), len(cand))
+    if n < sr // 10:
+        return {"lag_ms": None, "correlation": None, "warning": "有效样本不足 0.1 秒，请调整测试窗"}
     a = ref[:n] - np.mean(ref[:n])
     b = cand[:n] - np.mean(cand[:n])
-    if np.linalg.norm(a) < 1e-6 or np.linalg.norm(b) < 1e-6:
-        return {"lag_ms": None, "correlation": 0.0, "warning": "静音或能量过低，请改选有人声的测试点"}
-    max_lag = int(sr * max_lag_ms / 1000)
+    denom = np.linalg.norm(a) * np.linalg.norm(b)
+    if denom < 1e-12:
+        return {"lag_ms": None, "correlation": None, "warning": "静音或能量过低，请改选有声测试点"}
+    max_lag = min(int(sr * max_lag_ms / 1000), n - 1)
     lags = np.arange(-max_lag, max_lag + 1)
     # FFT 互相关，毫秒级精度
     size = 1 << (2 * n - 1).bit_length()
     corr_full = np.fft.irfft(np.fft.rfft(b, size) * np.conj(np.fft.rfft(a, size)), size)
-    denom = np.linalg.norm(a) * np.linalg.norm(b)
     scores = np.array([corr_full[lag % size] / denom for lag in lags])
     idx = int(np.argmax(scores))
     return {"lag_ms": round(float(lags[idx]) * 1000.0 / sr, 2), "correlation": round(float(scores[idx]), 5)}
+
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--source", required=True, help="原片路径")
     p.add_argument("--target", required=True, help="待测工作片 / 人声轨 / 试烧成片")
+    p.add_argument("--source-audio", default="0:a:0", help="原片泰语音轨的 FFmpeg 流选择器")
+    p.add_argument("--target-audio", default="0:a:0", help="待测文件内的 FFmpeg 流选择器")
     p.add_argument("--orig-start", type=float, default=0.0, help="待测文件在原片的起点（秒），整片成片填 0")
     p.add_argument("--probe-at", type=float, nargs="+", required=True, help="测试点在待测文件内的秒数（如 10 60 110）")
     p.add_argument("--window", type=float, default=8.0, help="每个测试点截取窗口秒数")
     args = p.parse_args()
+    if args.orig_start < 0 or args.window <= 0 or any(t < 0 for t in args.probe_at):
+        p.error("起点须为非负值，测试窗时长须大于零")
 
     results = []
     for t in args.probe_at:
-        ref = load_mono_16k(args.source, args.orig_start + t, args.window)
-        cand = load_mono_16k(args.target, t, args.window)
+        ref = load_mono_16k(args.source, args.source_audio, args.orig_start + t, args.window)
+        cand = load_mono_16k(args.target, args.target_audio, t, args.window)
         res = measure_lag(ref, cand)
-        res.update({"target_time_s": t, "source_time_s": round(args.orig_start + t, 3)})
+        res.update({"target_time_s": t, "source_time_s": round(args.orig_start + t, 3),
+                    "target_audio": args.target_audio, "source_audio": args.source_audio})
         results.append(res)
     print(json.dumps(results, ensure_ascii=False, indent=2))
 ```
 
-调用示例与合格阈值：
+示例测试点适用于前文 122 秒的工作片。按真实时长挑首、中、尾部的同一发声事件，短尾段用 `--window` 缩短，避免窗口超出待测文件。
 
 ```powershell
-# 测工作片 vs 原片（要求 |lag_ms| <= 10 ms，correlation >= 0.99）
-python -X utf8 check_av_sync.py --source $src --target $clipMp4 --orig-start $startSec --probe-at 5 60 110
+$syncScript = Join-Path $workRoot 'check_av_sync.py'
+python -X utf8 $syncScript --source $src --source-audio "0:$thaiStream" `
+    --target $clipMp4 --target-audio '0:a:0' --orig-start $startSec --probe-at 5 60 110
 
-# 测分离人声轨 vs 原片（挑有人声的时刻；要求 |lag_ms| <= 20 ms，无整体漂移）
-python -X utf8 check_av_sync.py --source $src --target $vocalWav --orig-start $startSec --probe-at 10 65 105
+# 已分离的人声使用有对白的测试点
+python -X utf8 $syncScript --source $src --source-audio "0:$thaiStream" `
+    --target $vocalWav --target-audio '0:a:0' --orig-start $startSec --probe-at 10 65 105
 
-# 测试烧/最终成片 MP4 vs 原片（抽首、中、修订处、尾至少 4 处；要求 |lag_ms| <= 10 ms，correlation >= 0.99）
-python -X utf8 check_av_sync.py --source $src --target $finalMp4 --orig-start 0 --probe-at 15 600 1200 2200
+# 约 40 分钟整片示例，按本片实际音轨及首、中、修订处、尾调整
+python -X utf8 $syncScript --source $src --source-audio "0:$thaiStream" `
+    --target $finalMp4 --target-audio '0:a:0' --orig-start 0 --probe-at 15 600 1200 2200
 ```
 
-> 说明：由于 BS-RoFormer 剥离了 BGM，人声轨与原片的 `correlation` 会低于重编码音频（尤其重 BGM 段落），**对人声轨主要看 `|lag_ms| <= 20 ms` 且各测试点 lag 稳定不随时间递增**；若 lag 持续漂移或 `|lag_ms| > 20 ms`，说明切片起点、采样率或分离过程有问题，必须重做。
+- **封装零起点**来自 FFprobe。**`lag_ms`** 是原片与目标在所测窗口中波形最接近的位置差。按原声混音导出的工作片或成片，抽测 `|lag_ms| ≤ 10 ms` 且各窗无明显累积偏移。分离人声按有对白的窗口抽测 `|lag_ms| ≤ 20 ms`，同样检查是否随时间漂移。记录实测值。
+- **`correlation`** 衡量该窗波形相似程度。原声混音可把 0.99 作为波形保真检查值。低于此值时核对音轨映射、底噪和编码损失，换有明确声源的窗口复测，并用同版 WAV 或 FLAC 比对有无偏移与漏声。人声分离会改变波形，相关性只供辅助判断。无有效样本或无法确认对齐时，把该窗记为待核并重新取证。
 
 #### 3) 画面帧对齐与视觉抽检（Visual Frame-Sync Check）
 
@@ -263,9 +294,11 @@ ffmpeg -v error -nostdin -y -ss $t     -i $clipMp4 -frames:v 1 (Join-Path $workD
 
 ---
 
-### B. 内容层音画双向质检（初版转写、辨人与初译必做）
+### B. 内容层音画双向质检
 
-工程零偏移通过后，才用 `$asrWav` 跑泰语转写与说话人换人候选：
+具备音视频输入的主译先听同版原声、看画面并按话轮记稿。能解码文件而当前会话无法直接听音时，以泰语 ASR 候选和画面辅助出稿，记录仍需回听的区间。需要核对争议词时优先用 [Typhoon 和 Thonburian Whisper](independent-thai-translation.md#windows-命令)寻找窄窗候选。手动包按需求附已筛选的候选，Studio 的听写和分人按[工作台入口](local-studio.md)操作。
+
+需要复用已安装的 Whisper CPP 或匿名分人时，先确认 `$asrWav` 指向当前段的 16 kHz 单声道 WAV。有分离人声可选配对轨，直接处理 B 类可抽同段原声。分人结果只供定位。
 
 ```powershell
 # 1) Whisper CPP CUDA 泰语初识（优先用干净人声轨；轻声段可另跑原声 16k WAV 交叉比对）
@@ -281,7 +314,7 @@ python -X utf8 scripts/speaker_diarization.py $asrWav --offset $startSec `
     > (Join-Path $workDir "$chunkId.turns.tsv")
 ```
 
-拿到泰文底稿和换人候选后，**按两个方向交叉核对**：
+对泰文底稿和有疑问的话轮，按下表交叉核对。
 
 | 检查方向 | 具体动作 | 要拦住的典型错误 |
 | --- | --- | --- |
@@ -293,16 +326,26 @@ python -X utf8 scripts/speaker_diarization.py $asrWav --offset $startSec `
 
 ---
 
-## 5. 发给 GPT-Terra 的标准开工指令（可直接复制）
+## 5. 预处理委托模板（Codex/Claude）
 
-把新下载好的视频路径替换后，直接发给 GPT-Terra：
+把新下载好的视频路径替换后，按素材音质二选一发送：
 
-> 请先阅读仓库中的 `AGENTS.md`、`docs/subtitle-workflow.md` 和 `docs/agent-audio-visual-runbook.md`，严格按手册执行，不要自创路径或跳过检验。
+### B 类原声清楚
+
+> 本次只做独立手动预处理。先读 `AGENTS.md`、`docs/long-video-workflow.md` 和 `docs/agent-audio-visual-runbook.md`，核对音质后按 B 类执行。
 >
 > 本次素材路径：`[填入本机原片完整路径]`
 >
-> 请按以下顺序推进，**第 2 步未通过前不要批量跑全片**：
+> 1. 跑 `ffprobe` 音轨探测与工具路径检查，汇报原片分辨率、时长、泰语音轨流号及同目录已有平台字幕。
+> 2. 切一段 480p 看画片并检查体积、零起点、完整解码、原声滞后和画面对应。本地接手方能直接读片并通过试跑时，可试 4–5 分钟，网页手动交接从约 2–2.5 分钟起试。超出 25 MB 或接手方读取不稳时按话轮缩段。
+> 3. 试跑通过后批量切片，正文前后各留约 2 秒上下文。提交各段 `P00X.preview.mp4`、分节清单、同步记录及同版英文 SRT 原件（如有），英文注明只读复核条件。
+
+### A 类强配乐、嘈杂或抢话多
+
+> 本次只做独立手动预处理。先读 `AGENTS.md`、`docs/subtitle-workflow.md` 和 `docs/agent-audio-visual-runbook.md`，圈出 A 类区间。
+>
+> 本次素材路径：`[填入本机原片完整路径]`
+>
 > 1. 先跑手册第 1 节的 Preflight 自检与 `ffprobe` 音轨探测，汇报 GPU CUDA 状态、工具路径和原片音视频流信息。
-> 2. 只先切出前 1 段（约 2 分钟）做试跑：按手册第 3 节切出看画工作片（`960:-2`）与同起止 44.1 kHz 双声道 PCM 原声 WAV，用本机 `vocal-separator\venv\Scripts\audio-separator.exe` + `model_bs_roformer_ep_317_sdr_12.9755.ckpt`（CUDA）分离人声。
-> 3. 对该试跑段执行手册第 4 节 A 的工程层音画同步测试：`ffprobe` 起止校验、完整解码零报错、`check_av_sync.py` 毫秒级 lag 与相关性测试、2 处画面抽帧对比，把实测数值和产物路径汇报给我。
-> 4. 工程校验通过后，再按每段约 2 分钟（前后各留 2 秒重叠）批处理全片：输出 `manifest.json`、每段 `original44k.wav`、`vocals44k.wav`/`vocals16k.wav` 以及 **480p 轻量看画切片（单段 ≤ 25 MB）**，并完成 0 ms 对齐校验。**到此为止即可交接，不要跑 Whisper 翻译或生成机器中文初稿。**
+> 2. 先试一段难辨素材，切出约 2–3 分钟的 480p 看画片和同起止 44.1 kHz 双声道 PCM WAV。用本机 BS-RoFormer 分离人声。做起止与完整解码检查、抽样测音频偏移和画面，记录数值及路径。
+> 3. 验收通过后批量处理待分离区间，完整话轮优先，正文前后各留约 2 秒上下文。交接时附看画片、分节清单、同步记录、需要核听的配对原声与人声，以及同版英文 SRT 原件（如有）。已有影响理解的字卡或疑难声音窗可连同原片时码附上。

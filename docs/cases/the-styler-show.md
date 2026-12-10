@@ -41,30 +41,37 @@ Miu 和 Lena 都在 11 月 25 日过生日，出生年份不同。按已记载�
 
 ## 本片重导参数
 
-原片为 1920×1080、50 fps、SDR BT.709，原声为 48 kHz 双声道 Opus。投稿版从原始 MKV 一次叠加定稿 ASS 和 Logo，在本机 RTX 4070 使用 H.264 NVENC、`p6`、`hq`、VBR CQ 18，原声转 AAC-LC。角标下移避开右上节目台标。其他素材的构图、色彩、位置和编码由各自原片决定。
+原片为 1920×1080、50 fps、SDR BT.709，原声为 48 kHz 双声道 Opus。历史投稿版从原始 MKV 一次叠加定稿 ASS 和 Logo，在本机 RTX 4070 使用 H.264 NVENC、`p6`、`hq`、VBR CQ 18，原声转 AAC-LC。该版 Logo 位于右侧，在节目台标下方。新投稿按[现行角标与交付规则](../bilibili-posting-rules.md#本账号成片的角标)试烧。
 
 <details>
-<summary>在原 Windows 环境重导本期 MP4</summary>
+<summary>在原 Windows 环境按历史参数重导本期 MP4</summary>
 
-在仓库根目录打开 PowerShell，输入本期原始 MKV 和修订 ASS 的完整路径。此命令使用本片的 Logo 裁切、坐标与编码设置，新文件保存在 ASS 所在目录。重导后抽看片头、改动处、片中和片尾。
+在仓库根目录打开 PowerShell，输入本期原始 MKV、待烧 ASS 和「中文字幕制作」目录的完整路径。按历史构图重导的副本放在本期 `工作稿/历史重导/`，导出后抽看片头、改动处、片中和片尾。
 
 ```powershell
 $project = (Get-Location).Path
 $originalPath = (Read-Host '原始 MKV 的完整路径').Trim().Trim('"')
-$editedPath = (Read-Host '修订后的 ASS 完整路径').Trim().Trim('"')
+$editedPath = (Read-Host '本次用于重导的 ASS 完整路径').Trim().Trim('"')
+$productionPath = (Read-Host '本期中文字幕制作目录的完整路径').Trim().Trim('"')
 $original = Get-Item -LiteralPath $originalPath -ErrorAction Stop
 $edited = Get-Item -LiteralPath $editedPath -ErrorAction Stop
+$production = Get-Item -LiteralPath $productionPath -ErrorAction Stop
 $logo = Get-Item -LiteralPath (Join-Path $project 'assets\branding\tes-ai-cinema.png') -ErrorAction Stop
-if ($edited.Extension -ne '.ass') { throw '请选择修订后的 ASS 文件' }
+if ($edited.Extension -ne '.ass') { throw '请选择本次用于重导的 ASS 文件' }
+if (-not $production.PSIsContainer -or $production.Name -ne '中文字幕制作') {
+    throw '请选择本期的中文字幕制作目录'
+}
 
 $toolRoot = Join-Path $env:LOCALAPPDATA 'Programs\SubtitleWorkbench\ffmpeg'
 $ffmpeg = (Get-ChildItem -LiteralPath $toolRoot -Filter ffmpeg.exe -Recurse |
     Select-Object -First 1).FullName
 if (-not $ffmpeg) { throw '在项目工具目录里找不到 FFmpeg' }
 
-$outputStem = 'B站投稿-修订-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff')
-$output = Join-Path $edited.DirectoryName ($outputStem + '.mp4')
-$staging = Join-Path $edited.DirectoryName ($outputStem + '.partial.mp4')
+$renderDir = Join-Path $production.FullName '工作稿\历史重导'
+[System.IO.Directory]::CreateDirectory($renderDir) | Out-Null
+$outputStem = 'The Styler Show-历史重导-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff')
+$output = Join-Path $renderDir ($outputStem + '.mp4')
+$staging = Join-Path $renderDir ($outputStem + '.partial.mp4')
 $subDir = Join-Path $env:TEMP ('subtitle-publish-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $subDir | Out-Null
 $subCopy = Join-Path $subDir 'edit.ass'

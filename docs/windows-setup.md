@@ -7,7 +7,7 @@
 | 工具 | 怎样找到或使用 |
 |---|---|
 | Subtitle Edit（SE） | 本项目便携版在 `%LOCALAPPDATA%\Programs\SubtitleWorkbench\SubtitleEdit\SubtitleEdit.exe`。另行安装的 SE 可从开始菜单打开。 |
-| 下载器 | YouTube 双击 `youtube_download.cmd`。CH3+ 双击 [`ch3_download.cmd`](../ch3_download.cmd)，按提示在 Chrome 登录。[CH3+ 下载说明](downloader.md#ch3-视频与my-safe-zone花絮) |
+| 下载器 | YouTube 双击 `youtube_download.cmd`。CH3+ 双击 `ch3_download.cmd`，需要时按提示在浏览器登录。X 双击 `x_download.cmd` 后粘贴帖子链接。[独立下载器](downloader.md) |
 | 媒体与下载工具 | 下载器先使用 PATH 中的 yt-dlp、FFmpeg、ffprobe 和可选的 Deno，再查当前用户的 `Programs\SubtitleWorkbench` 工具目录。如使用其他便携目录，设置 `WORKBENCH_TOOLS_DIR`。 |
 
 在仓库根目录用 PowerShell 检查下载工具，输出会列出所用可执行文件和保存目录。
@@ -15,6 +15,8 @@
 ```powershell
 .\youtube_download.cmd --check
 ```
+
+日常制作可用独立下载器归档，再从 Studio「项目库 → 导入文件夹」关联原片。双击 `start.cmd` 后按启动窗口显示的地址访问工作台。[Studio 项目库](local-studio.md#项目库)
 
 要重建开始菜单和桌面快捷方式，先确认 SE 已安装并且仓库保留完整下载入口，再运行下列命令。仅需开始菜单时省略 `-Desktop`。脚本复用相同目标，名称冲突时加序号。[快捷方式脚本](../scripts/create_windows_shortcuts.ps1)
 
