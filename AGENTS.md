@@ -10,6 +10,7 @@
 - 用户在聊天中委托新增知识或术语时，走[工作台 AI 收录接口](docs/local-studio.md#ai-收录知识与术语)。核对分类、同名条目、来源和适用范围后，通过现有知识库或本期术语接口保存。
 - 横版 1080p 默认对白用 60 号微软雅黑，位置沿用《Girls Night Out》生日 Vlog 投稿成片的底部居中设置（`Alignment=2`、`MarginV=62`）。黑框按用户的单片指令保留或去掉，保留时用较透的黑框。全片改用可爱字体时按该片指令执行。[对白样式](docs/subtitle-workflow.md#speaker-style)
 - 在 SE 听校、排版和输出。成片默认从原片一次合成定稿字幕和[站子 Logo](assets/branding/tes-ai-cinema.png)，Logo 全程固定在左侧靠上，遇左上原台标就在它下方留一条窄缝。长顶注按语意换行以避让 Logo。无额外要求时只输出投稿成片，不额外压制无损母带。每次交付字幕或成片时附[B 站投稿选项](docs/bilibili-posting-rules.md)。[实测记录](docs/workflow-validation.md)分别说明平台、工程结果、逐句听校范围和成片验收范围。
+- 负责交付的 Agent 在正式投稿成片压制、验收并归档后，给最外层片目下载目录的原名称加一次 `finished ` 前缀（含一个空格），交付时使用更名后的路径。任何 Agent 完成的成片都按同一规则处理。[成片完成标记](docs/subtitle-workflow.md#finished-folder)
 - 保留工作区已有修改和新文件。跨平台交接核对内容差异及未跟踪文件，下载核心、整理模块与平台入口成套同步。原媒体、人工稿、`.workbench-data/` 与源码快照分别保全。
 - [退役资料](docs/retired/README.md)用于查历史决定、保存及取回旧项目。旧计划不生成日常制作待办。
 - 中文描述层级、继承或派生关系使用“母节点/女节点”等称谓。英文固定代码标识符 `parent`、`child`、`parent_ids` 等保持原样。

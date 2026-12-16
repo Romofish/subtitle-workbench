@@ -85,7 +85,7 @@ ffprobe -v error -show_entries 'format=duration:stream=index,codec_type,codec_na
 
 ### Step 2：切出轻量看画片
 
-按分节清单预定的实际起止切片，夹在原片范围内，末段按剩余时长取值。示例沿用 Studio v4 看画编码，无损原声另按需抽取。横版或竖版都保持原画幅比例，设定输出高为 480。首段从零开始时省略 `-ss`，避免部分 Opus 原片首段触发寻址前滚差异。旧命令使用 `-avoid_negative_ts make_zero` 时曾测得偏移，当前命令切完仍逐段验收。
+按分节清单预定的实际起止切片，夹在原片范围内，末段按剩余时长取值；若 B 类全片时长 ≤ 5 分钟，直接从 `0.000s` 编出单个看画片（不切分、无接缝）。示例沿用 Studio v4 看画编码，无损原声另按需抽取。横版或竖版都保持原画幅比例，设定输出高为 480。首段从零开始时省略 `-ss`，避免部分 Opus 原片首段触发寻址前滚差异。非零起点必须将 `$startSec` 对齐到原片帧间隔的整数倍（如 25 fps 取 `0.040 s` 整数倍），并在滤镜末尾加 `setpts=PTS-STARTPTS`，防止编码后的视频流 `start_time` 偏移一帧。旧命令使用 `-avoid_negative_ts make_zero` 时曾测得偏移，当前命令切完仍逐段验收。
 
 ```powershell
 $workRoot = Join-Path (Split-Path -LiteralPath $src) '中文字幕制作\工作稿'
@@ -94,7 +94,7 @@ $workDir = Join-Path $workRoot "分节媒体\$chunkId"
 New-Item -ItemType Directory -Force -Path $workDir | Out-Null
 
 $thaiStream = 2  # 换为 ffprobe 中已确认的绝对 index
-$startSec = 0.0  # 实际起点，含可能的前余量
+$startSec = 0.0  # 实际起点（非零时须对齐原片帧间隔整数倍，含前余量）
 $durSec = 122.0  # 实际工作片时长，含余量，本例正文 120 秒
 $invariant = [Globalization.CultureInfo]::InvariantCulture
 $seekArgs = if ($startSec -gt 0) { @('-ss', $startSec.ToString('F3', $invariant)) } else { @() }
@@ -107,7 +107,7 @@ foreach ($quality in @(28, 30)) {
     $candidate = Join-Path $workDir "$chunkId.preview.crf$quality.mp4"
     ffmpeg -v error -nostdin -n @seekArgs -i $src -t $duration `
         -map 0:v:0 -map "0:$thaiStream" -sn -dn `
-        -vf "scale=w='max(2,round(480*dar/2)*2)':h=480,setsar=1" `
+        -vf "scale=w='max(2,round(480*dar/2)*2)':h=480,setsar=1,setpts=PTS-STARTPTS" `
         -c:v libx264 -preset veryfast -crf $quality -pix_fmt yuv420p -bf 0 `
         -af "aresample=48000:async=1:first_pts=0,apad,atrim=end_sample=$samples,asetpts=PTS-STARTPTS" `
         -ac 2 -c:a aac -b:a 96k -movflags +faststart $candidate

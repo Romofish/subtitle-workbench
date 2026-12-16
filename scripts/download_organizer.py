@@ -62,6 +62,7 @@ _ADVERTISING = re.compile(
 _CLAUSE_BOUNDARY = re.compile(r'[\r\n。！？；;!?|，,]|\.(?=\s|$)')
 _RANGE_BEFORE = re.compile(r'(?<!\d)\d{1,2}(?:\s+' + _MONTH + r')?\s*[-–—~～/至到]\s*$', re.I)
 _RANGE_AFTER = re.compile(r'^\s*[-–—~～/至到]\s*\d{1,2}(?![\d:])')
+FINISHED_PREFIX = 'finished '
 _FOLDER_NAME = re.compile(r'(?P<date>\d{4}-\d{2}-\d{2}|节目日期未知)_(?P<sequence>\d+)(?: .+)?')
 _FOLDER_NAME_MAX_BYTES = 120
 # Also neutralize dollar-sign variable expansion when yt-dlp handles the path.
@@ -323,7 +324,7 @@ def reserve_destination(root, info, date_info=None):
     with _reservation_lock(root):
         sequence = 1
         for folder in sorted(root.iterdir()):
-            match = _FOLDER_NAME.fullmatch(folder.name)
+            match = _FOLDER_NAME.fullmatch(folder.name.removeprefix(FINISHED_PREFIX))
             if not match:
                 continue
             # Files and folders in both naming formats retain their sequence numbers.

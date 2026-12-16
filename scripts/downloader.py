@@ -7,9 +7,10 @@ stays in a temporary directory; public manifests contain sanitized evidence.
 from __future__ import annotations
 
 import argparse
+from contextlib import nullcontext
 import copy
 import datetime
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import json
 import os
 from pathlib import Path
@@ -21,7 +22,8 @@ import tempfile
 import uuid
 from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 
-from download_organizer import choose_programme_date, format_destination_name, publish_file_if_absent, reserve_destination
+from download_organizer import (FINISHED_PREFIX, choose_programme_date, format_destination_name,
+                                publish_file_if_absent, reserve_destination)
 
 PRODUCTION_DIRECTORY = '中文字幕制作'
 REVIEW_DIRECTORY = '字幕校对'
@@ -30,6 +32,7 @@ WORK_DIRECTORY = '工作稿'
 PLATFORM_SUBTITLE_DIRECTORY = '平台字幕'
 FORMAT_ID = re.compile(r'[A-Za-z0-9_-]{1,64}')
 ENHANCED_BITRATE = re.compile(r'\b(?:premium|enhanced bitrate)\b', re.IGNORECASE)
+YOUTUBE_LOGIN_FAILED = 4
 
 
 def downloads_directory():
@@ -86,6 +89,80 @@ class DownloadTools:
     ffprobe: list[str]
     js_args: list[str]
     version: str = "unknown"
+
+
+@dataclass(frozen=True)
+class YouTubeLogin:
+    option: str
+    value: str
+
+
+def youtube_login_path():
+    if os.name == "nt":
+        root = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    elif sys.platform == "darwin":
+        root = Path.home() / "Library" / "Application Support"
+    else:
+        root = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    return root / "SubtitleWorkbench" / "youtube-login.json"
+
+
+def read_youtube_login(path):
+    try:
+        login = YouTubeLogin(**json.loads(path.read_text(encoding="utf-8")))
+        if (login.option not in ("--cookies-from-browser", "--cookies")
+                or not isinstance(login.value, str) or not login.value.strip()):
+            raise ValueError("Invalid YouTube login preference")
+        return login
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError, TypeError):
+        print("[YouTube 登录] 无法读取保存的登录来源，可在需要登录时重新选择。", file=sys.stderr)
+        return None
+
+
+def save_youtube_login(path, login):
+    temporary = None
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                         prefix="youtube-login-", delete=False) as handle:
+            temporary = Path(handle.name)
+            json.dump({"option": login.option, "value": login.value}, handle, ensure_ascii=False)
+        temporary.replace(path)
+        print("[YouTube 登录] 已记住登录来源，下次打开下载器会自动使用。")
+    except OSError:
+        print("[YouTube 登录] 无法保存设置，本窗口内仍可继续使用。", file=sys.stderr)
+    finally:
+        if temporary is not None:
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
+def is_youtube_url(url):
+    host = (urlsplit(url).hostname or "").rstrip(".").lower()
+    return host in ("youtube.com", "youtu.be") or host.endswith(".youtube.com")
+
+
+def youtube_login_error(diagnostic):
+    diagnostic = diagnostic.casefold()
+    if re.search(r"cookies? database", diagnostic):
+        if "could not copy" in diagnostic:
+            return "浏览器的 Cookie 数据库可能正在使用。请完全退出 Chrome 或 Edge 后重试。"
+        if "could not find" in diagnostic:
+            return "找不到浏览器的 Cookie 数据库。请确认浏览器名称，并使用在 YouTube 登录过的用户配置。"
+    if "failed to decrypt" in diagnostic or "could not decrypt" in diagnostic:
+        return "无法解密浏览器 Cookie。可使用已登录 YouTube 的 Firefox，或选用本机的 YouTube Cookie 文件。"
+    if "netscape format" in diagnostic and "cookie" in diagnostic:
+        return "Cookie 文件格式有误，请选择有效的 Netscape 格式文件。"
+    if "unsupported browser specified" in diagnostic or "invalid cookies-from-browser arguments" in diagnostic:
+        return "浏览器参数无效，请填写支持的浏览器名称，例如 chrome、edge 或 firefox。"
+    if ("sign in to confirm" in diagnostic or "--cookies-from-browser or --cookies for the authentication" in diagnostic
+            or "login required" in diagnostic):
+        return "YouTube 要求验证登录。请在与下载器使用同一网络出口的浏览器里登录，确认视频能播放。"
+    return None
 
 
 def check_dependencies():
@@ -197,11 +274,34 @@ def print_video_formats(info, video, show_candidates):
                 print('  ' + describe(item))
 
 
-def download_video(url, with_subs=None, simulate=False, *, settings=None, tools=None, info=None, private_source=False):
+def download_video(url, with_subs=None, simulate=False, *, settings=None, tools=None, info=None,
+                   private_source=False, login=None):
     settings = settings or DownloadSettings.from_environment()
     tools = tools or check_dependencies()
     if tools is None:
         return 1
+    youtube = not private_source and is_youtube_url(url)
+    if login is None or not youtube:
+        return _download_video(url, with_subs, simulate, settings, tools, info, private_source)
+
+    # yt-dlp writes its cookie jar back to --cookies. Use a private copy shared by this run's stages.
+    cookie_file = login.option == "--cookies"
+    cookie_storage = tempfile.TemporaryDirectory(prefix="subtitle-youtube-login-") if cookie_file else nullcontext()
+    with cookie_storage as scratch:
+        value = login.value
+        if cookie_file:
+            copy_path = Path(scratch) / "cookies.txt"
+            try:
+                shutil.copyfile(value, copy_path)
+            except (OSError, ValueError):
+                print("[YouTube 登录] 无法读取 Cookie 文件，请重新选择。", file=sys.stderr)
+                return YOUTUBE_LOGIN_FAILED
+            value = str(copy_path)
+        tools = replace(tools, ytdlp=[*tools.ytdlp, "--no-cookies-from-browser", "--no-cookies", login.option, value])
+        return _download_video(url, with_subs, simulate, settings, tools, info, private_source)
+
+
+def _download_video(url, with_subs, simulate, settings, tools, info, private_source):
     with_subs = settings.subtitles if with_subs is None else with_subs
     video_id = settings.video_format
     format_selector = select_video_format(video_id) if video_id else settings.format
@@ -224,6 +324,11 @@ def download_video(url, with_subs=None, simulate=False, *, settings=None, tools=
             extracted = subprocess.run([*tools.ytdlp, *tools.js_args, *args, "-f", format_selector,
                                         "--simulate", "--dump-single-json", "--", url],
                                        capture_output=True, text=True, encoding="utf-8", errors="replace")
+            if extracted.returncode and not private_source and is_youtube_url(url):
+                reason = youtube_login_error(extracted.stderr)
+                if reason:
+                    print(f"[YouTube 登录] {reason}", file=sys.stderr, flush=True)
+                    return YOUTUBE_LOGIN_FAILED
             if extracted.stderr and not private_source:
                 print(extracted.stderr, end="", file=sys.stderr, flush=True)
             if extracted.returncode:
@@ -273,8 +378,8 @@ def download_video(url, with_subs=None, simulate=False, *, settings=None, tools=
         source = metadata / 'source.info.json'
         source.write_text(json.dumps(loaded, ensure_ascii=False), encoding='utf-8')
         (metadata / 'organization.json').write_text(json.dumps(organization, ensure_ascii=False), encoding='utf-8')
-        # Keep the short date-and-sequence media basename even in titled folders.
-        media_stem = destination.name.partition(' ')[0]
+        # Preserve the original date-and-sequence media basename when retrying a finished folder.
+        media_stem = destination.name.removeprefix(FINISHED_PREFIX).partition(' ')[0]
         if video_id:
             # Keep a previously archived ordinary stream and reuse the exact variant on retry.
             media_stem += f'.f{video_id}'
@@ -859,10 +964,20 @@ def main(argv=None):
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="仅检查本地依赖")
     mode.add_argument("--simulate", action="store_true", help="仅解析视频和格式，不下载文件")
+    mode.add_argument("--clear-login", action="store_true", help="清除下载器保存的 YouTube 登录来源")
     parser.add_argument("--video-format", metavar="ID", help="选用指定视频格式，另存为带格式编号的文件")
-    parser.add_argument("--cookies-from-browser", metavar="BROWSER", help="使用已登录的本地浏览器会话，例如 firefox")
+    auth = parser.add_mutually_exclusive_group()
+    auth.add_argument("--cookies-from-browser", metavar="BROWSER", help="使用已登录的本地浏览器会话，例如 chrome")
+    auth.add_argument("--cookies", metavar="FILE", type=Path, help="使用本地 Netscape 格式 YouTube Cookie 文件")
     parser.add_argument("url", nargs="?", help="单个视频链接；省略则进入交互模式")
     args = parser.parse_args(argv)
+    login_path = youtube_login_path()
+    if args.clear_login:
+        if args.url or args.video_format or args.cookies_from_browser or args.cookies:
+            parser.error("--clear-login 请单独使用")
+        login_path.unlink(missing_ok=True)
+        print("[YouTube 登录] 已清除下载器保存的登录来源。")
+        return 0
     if args.check and args.url:
         parser.error("--check 不接受视频链接")
     if args.simulate and not args.url:
@@ -871,21 +986,31 @@ def main(argv=None):
         parser.error("视频链接须使用 http:// 或 https://")
     if args.video_format and not FORMAT_ID.fullmatch(args.video_format):
         parser.error("--video-format 需要填写单个格式编号")
+    if args.cookies_from_browser:
+        login = YouTubeLogin("--cookies-from-browser", args.cookies_from_browser)
+    elif args.cookies:
+        login = YouTubeLogin("--cookies", str(args.cookies.expanduser().absolute()))
+    else:
+        login = read_youtube_login(login_path)
     tools = check_dependencies()
     if tools is None:
         return 1
     settings = DownloadSettings.from_environment()
     settings.video_format = args.video_format
     show_settings(settings, tools)
+    if login:
+        source = "浏览器会话" if login.option == "--cookies-from-browser" else "Cookie 文件"
+        print(f"YouTube 登录来源：{source}。")
     if args.check:
         print("[检查完成] 必需命令可用；此检查不会验证代理或连接 YouTube。")
         return 0
-    if args.cookies_from_browser:
-        tools.ytdlp += ["--cookies-from-browser", args.cookies_from_browser]
     if args.url:
         if args.simulate:
             print("[诊断] 仅解析视频和格式，不下载文件。")
-        return download_video(args.url, simulate=args.simulate, settings=settings, tools=tools)
+        status = download_video(args.url, simulate=args.simulate, settings=settings, tools=tools, login=login)
+        if status == YOUTUBE_LOGIN_FAILED:
+            print("[提示] 可省略视频链接进入交互模式更换登录来源，或指定 --cookies-from-browser / --cookies。")
+        return status
     while True:
         try:
             url = input("\n请粘贴 YouTube 视频链接（输入 q 退出）: ").strip()
@@ -896,7 +1021,31 @@ def main(argv=None):
         if not url or urlsplit(url).scheme not in ("http", "https"):
             print("[提示] 请输入 http:// 或 https:// 视频链接。")
             continue
-        if download_video(url, settings=settings, tools=tools) == 0:
+        status = download_video(url, settings=settings, tools=tools, login=login)
+        if status == 0:
+            continue
+        if status == YOUTUBE_LOGIN_FAILED:
+            try:
+                reply = input("输入 b 使用已登录的浏览器，c 使用 Cookie 文件，回车换链接，q 退出: ").strip().lower()
+                if reply == "q":
+                    break
+                if reply == "b":
+                    browser = input("按回车使用 Chrome，或输入其他浏览器名称（如 edge 或 firefox）: ").strip() or "chrome"
+                    candidate = YouTubeLogin("--cookies-from-browser", browser)
+                elif reply == "c":
+                    value = input("本机 YouTube Cookie 文件路径: ").strip().strip('"')
+                    if not value:
+                        continue
+                    candidate = YouTubeLogin("--cookies", str(Path(value).expanduser().absolute()))
+                else:
+                    continue
+            except EOFError:
+                break
+            if download_video(url, settings=settings, tools=tools, login=candidate) == 0:
+                login = candidate
+                save_youtube_login(login_path, login)
+            else:
+                print("[提示] 同一链接已重试一次。核对上方错误后可重新粘贴链接。")
             continue
         print("[失败] 请查看上方具体错误；已完成媒体和字幕保留。")
         if settings.subtitles == "yes":
@@ -907,7 +1056,7 @@ def main(argv=None):
             if reply == "q":
                 break
             if reply == "r":
-                download_video(url, with_subs="no", settings=settings, tools=tools)
+                download_video(url, with_subs="no", settings=settings, tools=tools, login=login)
     return 0
 
 

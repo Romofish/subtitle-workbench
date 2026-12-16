@@ -269,6 +269,37 @@ class DownloaderManifestTests(unittest.TestCase):
                 self.assertFalse(Path(args[index + 2]).parent.exists())
         self.assertFalse(Path(args[args.index('--load-info-json') + 1]).exists())
 
+    def test_retry_uses_finished_folder_and_preserves_media_basename(self):
+        capture = self.root / 'args.json'
+        info = {'id': 'video123', 'extractor_key': 'Youtube', 'title': 'Example',
+                'upload_date': '20240203', 'ext': 'mkv'}
+        directory = downloader.reserve_destination(self.output, info)
+        finished = directory.rename(directory.with_name('finished ' + directory.name))
+        original = finished / '2024-02-03_01.mkv'
+        original.write_bytes(b'existing-original')
+        self.executable('yt-dlp', '''import json, os, sys
+from pathlib import Path
+
+args = sys.argv[1:]
+if '--simulate' in args:
+    print(os.environ['TEST_INFO'])
+    sys.exit(0)
+Path(os.environ['TEST_ARGS']).write_text(json.dumps(args), encoding='utf-8')
+output = Path(os.environ['TEST_OUTPUT'])
+target = output / args[args.index('-o') + 1].replace('%(ext)s', 'mkv')
+assert target.read_bytes() == b'existing-original'
+final = next(args[index + 1] for index, arg in enumerate(args) if arg.startswith('after_move:'))
+Path(final).write_text(json.dumps({'id': 'video123', 'filepath': str(target)}) + '\\n', encoding='utf-8')
+''')
+        result = self.invoke('download', 'https://www.youtube.com/watch?v=video123', 'no', 'no',
+                             env={'TEST_ARGS': str(capture), 'TEST_INFO': json.dumps(info),
+                                  'TEST_OUTPUT': str(self.output), 'YOUTUBE_DOWNLOAD_DIR': str(self.output)})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        args = json.loads(capture.read_text(encoding='utf-8'))
+        self.assertEqual(args[args.index('-o') + 1], 'finished 2024-02-03_01 Example/2024-02-03_01.%(ext)s')
+        self.assertEqual([folder for folder in self.output.iterdir() if folder.is_dir()], [finished])
+        self.assertEqual(original.read_bytes(), b'existing-original')
+
     def test_selected_video_format_is_preserved_across_phases_and_has_its_own_path(self):
         capture = self.root / 'args.jsonl'
         info = self.youtube_video_info()

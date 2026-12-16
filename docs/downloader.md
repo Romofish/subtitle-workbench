@@ -46,6 +46,22 @@ Mac 的终端入口是 `youtube_download.command`。
 
 Mac 用 `./youtube_download.command` 执行同样的参数。公开可用的增强档可以省略登录参数。需要指定某条视频流时，传入 `--video-format ID` 可以覆盖自动选择。如果编号不可用，命令会报告选流失败。
 
+## YouTube 要求登录验证
+
+出现 `Sign in to confirm you’re not a bot` 时，下载器在读取视频格式的阶段就被拒绝。先在使用同一网络出口的浏览器中登录 YouTube，并确认能播放该链接。回到下载窗口输入 `b`，再按回车使用 Chrome。也可以输入 `edge`、`firefox` 等已登录的浏览器。使用多个浏览器用户配置时，可以指定浏览器和配置，例如 `chrome:Profile 1`。Windows 上遇到 Cookie 数据库复制错误，可完全退出 Chrome 或 Edge 后重试。遇到解密错误，可改用已登录的 Firefox。[yt-dlp 浏览器会话说明](https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp) · [数据库占用](https://github.com/yt-dlp/yt-dlp/issues/7271) · [Windows Chromium Cookie 解密](https://github.com/yt-dlp/yt-dlp/issues/10927)
+
+已有本机导出的 YouTube Netscape 格式 Cookie 文件时，也可以输入 `c` 后粘贴路径。登录来源选好后，下载器会按原来的画质和字幕选项重试这条链接。成功后记住浏览器配置或文件路径，下次双击时自动使用。浏览器会话或文件失效后，可在同一个提示里更换。请把 Cookie 文件留在本机的私有位置。下载器使用临时副本，原文件与项目归档里都不会写入本轮的 Cookie 数据。[yt-dlp 的 YouTube Cookie 导出说明](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies)
+
+命令行参数可覆盖保存的登录来源。用 `--clear-login` 清除下载器保存的偏好。
+
+```powershell
+.\youtube_download.cmd --simulate --cookies-from-browser chrome 'https://www.youtube.com/watch?v=VIDEO_ID'
+.\youtube_download.cmd --cookies 'C:\path\to\youtube.cookies.txt' 'https://www.youtube.com/watch?v=VIDEO_ID'
+.\youtube_download.cmd --clear-login
+```
+
+Mac 用 `./youtube_download.command` 执行同样的参数。如果浏览器可播放，下载器仍反复收到验证，核对浏览器和终端所用的代理出口是否一致，按需通过 `PROXY_URL` 指定终端代理。认证是否通过取决于当前会话和 YouTube 的验证结果。[yt-dlp 网络与 Cookie 说明](https://github.com/yt-dlp/yt-dlp/wiki/FAQ#i-extracted-a-video-url-but-it-does-not-play-on-another-machine--in-my-web-browser)
+
 ## CH3+ 视频与《My Safe Zone》花絮
 
 [CH3+ 下载入口](../scripts/ch3_download.py)复用下方的节目归档、封面和字幕来源记录。默认归档到系统下载目录下的 `CH3Plus/`。用 `--output` 或 `CH3_DOWNLOAD_DIR` 可改保存位置。支持官网播放器正常提供的 ByteArk HLS 串流。会员视频需要可正常播放该节目的账号。登录发生在脚本打开的浏览器窗口内，脚本使用本次播放器取得的有效清单。

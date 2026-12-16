@@ -169,6 +169,16 @@ class ReservationTests(unittest.TestCase):
         second = organizer.reserve_destination(self.root, {**self.info(), 'extractor_key': 'Vimeo'})
         self.assertNotEqual(first, second)
 
+    def test_finished_folder_keeps_its_reservation_and_sequence(self):
+        first = organizer.reserve_destination(self.root, self.info())
+        marker = (first / '.download.json').read_bytes()
+        finished = first.rename(first.with_name('finished ' + first.name))
+
+        self.assertEqual(organizer.reserve_destination(self.root, self.info(title='Updated')), finished)
+        self.assertEqual((finished / '.download.json').read_bytes(), marker)
+        self.assertEqual(organizer.reserve_destination(self.root, self.info('two')).name,
+                         '2026-11-26_02 Episode 2026-11-26')
+
     def test_existing_unknown_or_damaged_folders_are_preserved(self):
         existing = self.root / '2026-11-26_01'
         existing.mkdir()

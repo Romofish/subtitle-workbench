@@ -24,6 +24,7 @@ SUBTITLE_EXTENSIONS = {'.srt', '.vtt', '.ass', '.ssa'}
 TEXT_SUBTITLE_CODECS = {'subrip', 'webvtt', 'ass', 'ssa', 'mov_text', 'text'}
 EXCLUDED_DIRS = {'中文字幕制作', '工作稿', '字幕校对', '最终交付', 'sources-history'}
 REFERENCE_DIR = Path('中文字幕制作') / '工作稿' / '平台字幕'
+FINISHED_PREFIX = 'finished '
 DATED_NAME = re.compile(r'^(\d{4}-\d{2}-\d{2})(?:_(\d+))?(?=$|[ _.–-])')
 LANGUAGE_SUFFIX = re.compile(r'(?i)(?:\d{8}T\d{6}Z-[0-9a-f]+\.)?([a-z]{2,3}(?:-[a-z0-9]{2,8})*)')
 SOURCE_TYPES = {'platform_subtitles': 'platform_regular', 'platform_automatic_asr': 'platform_auto',
@@ -200,7 +201,8 @@ def directory_items(directory: Path, root: Path):
                 name = matching[0].name.casefold() if len(matching) == 1 else ''
             if name:
                 manifests[name] = manifest
-    dated_folder = DATED_NAME.match(directory.name)
+    folder_name = directory.name.removeprefix(FINISHED_PREFIX)
+    dated_folder = DATED_NAME.match(folder_name)
     dated_media = [video for video in candidates if dated_folder and video.stem == dated_folder[0]]
     originals = [video for video in candidates if video.name.casefold() in manifests] or dated_media or candidates
     items = []
@@ -209,10 +211,10 @@ def directory_items(directory: Path, root: Path):
         organization = object_field(manifest, 'organization') or planned
         source = object_field(manifest, 'source')
         platform = archive_platform(source.get('extractor') or organization.get('extractor') or root.name)
-        programme_date = archive_date(organization.get('programme_date'), directory.name, video.stem)
+        programme_date = archive_date(organization.get('programme_date'), folder_name, video.stem)
         title = source.get('title') or organization.get('title')
         if not isinstance(title, str) or not title.strip():
-            title = directory.name if dated_folder and len(originals) == 1 else video.stem
+            title = folder_name if dated_folder and len(originals) == 1 else video.stem
             title = DATED_NAME.sub('', title).strip(' _.-–') or title
         items.append({
             'video': video.relative_to(root).as_posix(), 'path': video, 'title': title.strip()[:500],
@@ -348,7 +350,7 @@ def import_item(body: FolderItem):
         raise HTTPException(422, '无法读取原视频，请检查文件权限后重新扫描。') from error
     timestamp = now()
     collection = root
-    if root == path.parent and DATED_NAME.match(root.name) and any(
+    if root == path.parent and DATED_NAME.match(root.name.removeprefix(FINISHED_PREFIX)) and any(
         Path(folder['path']).resolve() == root.parent for folder in download_folders()
     ):
         collection = root.parent

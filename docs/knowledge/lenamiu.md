@@ -220,14 +220,14 @@ Lena 与 Miu 首次搭档主演的泰国 3 台剧集（2025），泰文原名 `�
 | --- | --- | --- |
 | `เสือสมิง`、`สมิง` | 虎妖 | 泰国民间传说中修出法力、能变人形或附身的老虎精。片中是统治白骨林、刀枪不入、以活人献祭的「`เสือสมิงร้าย`」。访谈里说「`สมิงแปลงกายได้`」可译「虎妖会变身」。[TrueID 角色表 2026-11-14](https://entertainment.trueid.net/synopsis/QBVwR3RJweqY) |
 | `ป่าเสิงสาง`、`ดงกระดูก` | Soengsang 森林、白骨林 | `เสิงสาง` 也是呵叻府真实县名；作片中地名时写 Soengsang。 |
-| `ฉมิงน้อย`、`ขุดคุ้ย` | 小 Chaming（仓鼠）、Khutkhui | 正式预告亮相的萌宠角色，是一只名叫 `ขุดคุ้ย` 的仓鼠，人称 `ฉมิงน้อย`。`ขุดคุ้ย` 与导演昵称 `คุ้ย` 同字，是否有意致敬未见片方说明。[G24New 正式预告报道 2026-12](https://www.g24new.com/thaien/%E0%B8%A0%E0%B8%B2%E0%B8%9E%E0%B8%A2%E0%B8%99%E0%B8%95%E0%B8%A3%E0%B9%8C/%E0%B9%80%E0%B8%9B%E0%B8%B4%E0%B8%94%E0%B8%95%E0%B8%B1%E0%B8%A7%E0%B9%80%E0%B8%95%E0%B9%87%E0%B8%A1%E0%B8%84%E0%B8%A7%E0%B8%B2%E0%B8%A1%E0%B9%82%E0%B8%AB%E0%B8%94-%E0%B8%AA%E0%B8%A1%E0%B8%B4/) |
+| `ฉมิงน้อย`、`ขุดคุ้ย` | 小 Chaming（昵称可意译「小虎灵」）、Khudkui（名字） | 《森桑虎妖》中，Khudkui 是猎人 Thap（`ทัพ`）养的宠物仓鼠，也是野水牛小队的侦察帮手。它嗅觉敏锐，能追踪痕迹、提前察觉林中危险。片方把亲昵昵称 `ฉมิงน้อย` 和虎妖 `สมิง` 放在一起玩近音梗。「小虎灵」是昵称的中文意译，介绍角色身份时可写「猎人的仓鼠伙伴」。截至 2026-12-15，公开角色资料未确认它有虎灵、虎妖血统或变身设定。拉丁拼写取自片方所链接的角色账号 `@khudkui_chamingnoi`。名字 `ขุดคุ้ย` 与导演昵称 `คุ้ย` 同字，是否有意呼应待核。[13 Studio 角色卡](https://www.xitter.cf/13StudioTH/status/2122555339014873363) · [院线角色介绍](https://www.majorcineplex.com/news/dawn-of-soengsang-character-poster/) · [片方昵称用例](https://www.xitter.cf/13StudioTH/status/2118569066952564978) · [片方角色账号来源](https://www.xitter.cf/13StudioTH/status/2123689434482983060) |
 | `ทีมควายป่า`、`แก๊งควายป่า` | 野水牛小队 | Santi 带领的特遣小队。`ควายป่า` 在泰语里也能当骂人「蠢牛」，访谈拿队名开玩笑时保留双关，例如「野水牛小队……听名字就像喜剧片」。 |
 | `กลุ่มปลดแอก` | 解放运动组织 | 2026-12-06 Rim Biang Podcast 中 自动字幕显示 Mario 介绍 Chomchay 的阵营时用了这个词，待听校；确认后按当句语气译「解放组织／反抗组织」，不加政治评论。 |
 | `คอบบร้า` | COBRA 部队 | Santi 的履历：参加过越战的 COBRA 部队。片方新闻稿写 `ทหารคอบบร้าผ่านสงครามเวียดนาม`。[แนวหน้า 2026-10-15](https://www.naewna.com/n/entertainment/naewna-entertainment/114270/) |
 
 - **用例**　2026-10-15 Miu 发电影海报和宣传文，Lena 评论 `เจ้าฉมิงงงของชั้นนนนน`，媒体称之为甜蜜打趣。`เจ้า…` 是对小动物、小家伙式的亲昵称呼，`ของชั้น` 是「我的」，元音故意拖长。[daradaily 经 LINE TODAY 2026-10-15](https://today.line.me/th/v3/article/mWp3Vmz)
-- **`ฉมิง` 指什么**　`ฉมิงน้อย` 是 12 月正式预告才公开的仓鼠角色名，Lena 在 10 月的评论早于预告。她的用法也可能是把 `สมิง` 软化成可爱叫法，或拿 Chomchay 的 `ฉ` 音组合，均属推测，未见本人说明。
-- **字幕写法**　节目或直播引用这句话时，写「我的小 Chaming～」，第一次出现可加「＊注：Lena 在 Miu 电影帖下的评论，Chaming 取自片中的虎妖／萌宠名」。保留撒娇的长音和「我的」，不加「宝贝」「老婆」等原话没有的词，也不改成「好姐妹」。[本站的感情措辞约定](../subtitle-workflow.md#relationship-tone)
+- **`ฉมิง` 指什么**　`ฉมิงน้อย` 是片方用于仓鼠 Khudkui 的昵称。13 Studio 11 月 6 日已用它和 `สมิง` 做宣传双关，11 月 17 日的角色卡明确了仓鼠身份。Lena 在 10 月的评论中借用了什么，仍待本人说明。[片方昵称用例](https://www.xitter.cf/13StudioTH/status/2118569066952564978) · [13 Studio 角色卡](https://www.xitter.cf/13StudioTH/status/2122555339014873363)
+- **字幕写法**　节目或直播引用这句话时，写「我的小 Chaming～」，第一次出现可加「＊注：Lena 在 Miu 电影帖下的评论，Lena 用「Chaming」打趣 Miu，具体用意待核」。保留撒娇的长音和「我的」，不加「宝贝」「老婆」等原话没有的词，也不改成「好姐妹」。[本站的感情措辞约定](../subtitle-workflow.md#relationship-tone)
 
 - **节目**　Rim Biang Podcast（`ริมเบียง Podcast`）由 4million（TikTok `@4million_official`）发布。[4million 账号上的 Rim Biang 节目](https://www.tiktok.com/@4million_official/video/7519470440016809224)（仅据搜索结果标题核实，账号主页待核）
 - **主持人**　Gunsmile，节目里称 `กัน`（Gun）。本人全名和背景尚未核实，字幕只写 **Gun**，白字。
@@ -258,13 +258,13 @@ Lena 与 Miu 首次搭档主演的泰国 3 台剧集（2025），泰文原名 `�
 
 - **สมิงที่เสิงสาง／Dawn of Soengsang**　《森桑虎妖》　term　LenaMiu　Dawn of Soengsang　สมิงที่เสิงสาง　สมิงที่เสิงสาง　Dawn of Soengsang　Dawn Of Soengsang　สมิง　เสิงสาง　#สมิงที่เสิงสาง　#DawnOfSoengsang　13 Studio　เธอทีน สตูดิโอ　Thirteen Studio　คุ้ย ทวีวัฒน์　ทวีวัฒน์ วันทา　Taweewat Wantha　森桑虎妖　Miu 首部院线电影，Mario Maurer 主演，13 Studio 出品，Khui Taweewat 导演，2026-12-31 泰国上映。站子中文片名《森桑虎妖》（直译，无官方中文名）。
 
-- **โฉมฉาย ราชสีห์สำอาง（Miu 饰）**　Chomchay　person　LenaMiu　Dawn of Soengsang　สมิงที่เสิงสาง　โฉมฉาย　ราชสีห์สำอาง　Chomchay　Chomchai　โฉมฉาย ราชสีห์สำอาง　Miu 本人发言用 Miu 金棕；仅引用角色名时照常按实际说话人　`โฉมฉาย` 与 Lena 评论里的 `ฉมิง` 同含「ฉ」音，但 `ฉมิง` 不是角色名，见同标签的 Lena 评论条目。　Miu 在《Dawn of Soengsang》饰 Chomchay：将军的侄女/外甥女（หลานสาวนายพล），Santi 的前女友，在 Soengsang 森林失踪。字幕写 Chomchay。
+- **โฉมฉาย ราชสีห์สำอาง（Miu 饰）**　Chomchay　person　LenaMiu　Dawn of Soengsang　สมิงที่เสิงสาง　โฉมฉาย　ราชสีห์สำอาง　Chomchay　Chomchai　โฉมฉาย ราชสีห์สำอาง　Miu 本人发言用 Miu 金棕；仅引用角色名时照常按实际说话人　`โฉมฉาย` 与 Lena 评论里的 `ฉมิง` 同含「ฉ」音，但 `ฉมิง` 并非 Chomchay 的角色名，见同标签的 Lena 评论条目。　Miu 在《Dawn of Soengsang》饰 Chomchay：将军的侄女/外甥女（หลานสาวนายพล），Santi 的前女友，在 Soengsang 森林失踪。字幕写 Chomchay。
 
 - **สันติ ล็อกฮาร์ท（Mario Maurer 饰）；มาริโอ้ เมาเร่อ、พี่โอ้**　Santi　person　LenaMiu　Dawn of Soengsang　สมิงที่เสิงสาง　สันติ　สันติ ล็อกฮาร์ท　Santi　Santi Lockhart　ล็อกฮาร์ท　มาริโอ้　มาริโอ้ เมาเร่อ　Mario　Mario Maurer　พี่โอ้　โอ้　P'O　白字（Default），不设专属色　自动字幕把 `สันติ ล็อกฮาร์ท` 识成「สันติฮาร์ท」。`พี่โอ้` 是对 Mario 的称呼，不是另一个人。　Mario Maurer 饰 Santi Lockhart：越战老兵、前 COBRA 部队上尉，带野水牛小队找 Chomchay。Mario 的熟人叫他 พี่โอ้（P'O）。白字。
 
 - **ทีมควายป่า 配角与演员（ฉกาจ、ถวิล、ทัพ、เคี้ยง、หรั่ง）**　野水牛小队　person　LenaMiu　Dawn of Soengsang　สมิงที่เสิงสาง　ทีมควายป่า　ควายป่า　แก๊งควายป่า　ผู้กองฉกาจ หนวดหิน　ฉกาจ　Chakat　ปั๋ง ประกาศิต　ประกาศิต โบสุวรรณ　Prakasit Bosuwan　จ่าถวิล จอมขมับ　ถวิล　Thawin　แฉะ องอาจ　องอาจ เจียมเจริญพรกุล　Ongart Cheamcharoenpornkul　ทัพ พรานกะเหรี่ยง　ทัพ　Thap　กอล์ฟ กัญจน์　กัญจน์ ภักดีวิจิตร　กอล์ฟ ปิ้งไก่　Golf Pinkai　เคี้ยง มีดสั่ง　เคี้ยง　นนท์ นาราภัทร　นาราภัทร งดงาม　หมอแจ็ค　หรั่ง แม่นปืน　หรั่ง　คริส คริสโตเฟอร์ เชฟ　Christopher Sheff　บิ๊กจ๊ะ สาธิต　จ็อบ ธัชพล　สตาร์บัคส์ พงศ์พิชญ์　白字（Default）　英文聚合站把 Golf 的姓名写成 Gun Pakdeevijit，他不是播客主持人 Gunsmile。`ผู้กอง` 是对上尉/队长的口头称呼，指 Chakat 时写「Chakat 队长」。　野水牛小队：Santi（Mario）、Chakat 队长（Pang Prakasit）、Thawin 军士（Chae Ongart）、Karen 猎人 Thap（Golf Kan，网红「Golf 烤鸡」）、Khiang 飞刀（Non Narapat）、Rang 神枪（Chris Sheff）。全部白字。
 
-- **เสือสมิง、ป่าเสิงสาง／ดงกระดูก、ฉมิงน้อย ขุดคุ้ย、กลุ่มปลดแอก、คอบบร้า**　虎妖　slang　LenaMiu　Dawn of Soengsang　สมิงที่เสิงสาง　เสือสมิง　สมิง　ป่าเสิงสาง　ดงกระดูก　อำเภอเสิงสาง　ฉมิงน้อย　ขุดคุ้ย　ขุดคุ้ย ฉมิงน้อย　กลุ่มปลดแอก　ปลดแอก　คอบบร้า　พื้นที่สีแดง　นายพล　สมิง/เสือสมิง=虎妖（能化人附身的老虎精）；ป่าเสิงสาง=Soengsang 森林，又称 ดงกระดูก 白骨林；ฉมิงน้อย=片中小仓鼠，名叫 ขุดคุ้ย；กลุ่มปลดแอก=解放运动/反抗组织；คอบบร้า=COBRA 部队。
+- **เสือสมิง、ป่าเสิงสาง／ดงกระดูก、ฉมิงน้อย ขุดคุ้ย、กลุ่มปลดแอก、คอบบร้า**　虎妖　slang　LenaMiu　Dawn of Soengsang　สมิงที่เสิงสาง　เสือสมิง　สมิง　ป่าเสิงสาง　ดงกระดูก　อำเภอเสิงสาง　ฉมิงน้อย　ขุดคุ้ย　ขุดคุ้ย ฉมิงน้อย　กลุ่มปลดแอก　ปลดแอก　คอบบร้า　พื้นที่สีแดง　นายพล　Khudkui　Khutkhui　Chaming　小 Chaming　小虎灵　สมิง/เสือสมิง=虎妖（能化人附身的老虎精）；ป่าเสิงสาง=Soengsang 森林，又称 ดงกระดูก 白骨林；ขุดคุ้ย=Khudkui，猎人 Thap 的宠物仓鼠。昵称 ฉมิงน้อย（小 Chaming）可意译「小虎灵」，角色身份写仓鼠伙伴；กลุ่มปลดแอก=解放运动/反抗组织；คอบบร้า=COBRA 部队。
 
 - **เจ้าฉมิงงงของชั้นนนนน（Lena 评论 Miu 的电影海报）**　我的小 Chaming～　slang　LenaMiu　Dawn of Soengsang　สมิงที่เสิงสาง　เจ้าฉมิง　ฉมิง　เจ้าฉมิงงงของชั้นนนนน　#เจ้าฉมิงง　Lena 在 Miu 宣传电影的帖子下评论「เจ้าฉมิงงงของชั้นนนนน」，拖长音撒娇式打趣。若片中被引用，保留亲昵与拖音，译「我的小 Chaming～」一类，不解读成告白或闺蜜。
 

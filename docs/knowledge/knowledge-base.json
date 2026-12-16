@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 26,
+  "revision": 27,
   "entries": [
     {
       "id": "lenamiu-003",
@@ -2408,7 +2408,7 @@
       ],
       "subtitle_style": "Miu 本人发言用 Miu 金棕；仅引用角色名时照常按实际说话人",
       "voice_traits": "",
-      "homophone_alert": "`โฉมฉาย` 与 Lena 评论里的 `ฉมิง` 同含「ฉ」音，但 `ฉมิง` 不是角色名，见同标签的 Lena 评论条目。",
+      "homophone_alert": "`โฉมฉาย` 与 Lena 评论里的 `ฉมิง` 同含「ฉ」音，但 `ฉมิง` 并非 Chomchay 的角色名，见同标签的 Lena 评论条目。",
       "handoff_note": "Miu 在《Dawn of Soengsang》饰 Chomchay：将军的侄女/外甥女（หลานสาวนายพล），Santi 的前女友，在 Soengsang 森林失踪。字幕写 Chomchay。",
       "watch_khrap": false,
       "markdown": "- **Chomchay（`โฉมฉาย ราชสีห์สำอาง`）**　Miu 饰。将军的 `หลานสาว`（侄女或外甥女，片方未说明是哪一边，可译「将军的侄女」或按原话省作「将军家的晚辈」），也是 Santi 的前女友。她在 `ป่าเสิงสาง` 失踪，Santi 的小队因此入林。[TrueID 角色表 2026-11-14](https://entertainment.trueid.net/synopsis/QBVwR3RJweqY)\n- **字幕写法**　角色名写 **Chomchay**（英文聚合站另作 Chomchai，见 [MyDramaList](https://mydramalist.com/784540-saming-thi-soengsang/cast)；片方英文名单待核）。Miu 在访谈中谈角色时用 Miu 金棕；别人提到 Chomchay 按实际说话人分色。2026-12-06 Rim Biang Podcast 中 Mario 介绍她与「解放运动／`กลุ่มปลดแอก`」一方有自己的理想与信念，出自本期自动字幕，待听校确认后按当句译，不扩写剧情。\n- **Miu 的宣传用语**　Miu 发帖 `ฝากภาพยนตร์เรื่องแรกของหมิวด้วยนะคะ`（请多多支持 Miu 的第一部电影）。[daradaily 经 LINE TODAY 2026-10-15](https://today.line.me/th/v3/article/mWp3Vmz)",
@@ -2532,14 +2532,19 @@
         "ปลดแอก",
         "คอบบร้า",
         "พื้นที่สีแดง",
-        "นายพล"
+        "นายพล",
+        "Khudkui",
+        "Khutkhui",
+        "Chaming",
+        "小 Chaming",
+        "小虎灵"
       ],
       "subtitle_style": "",
       "voice_traits": "",
       "homophone_alert": "",
-      "handoff_note": "สมิง/เสือสมิง=虎妖（能化人附身的老虎精）；ป่าเสิงสาง=Soengsang 森林，又称 ดงกระดูก 白骨林；ฉมิงน้อย=片中小仓鼠，名叫 ขุดคุ้ย；กลุ่มปลดแอก=解放运动/反抗组织；คอบบร้า=COBRA 部队。",
+      "handoff_note": "สมิง/เสือสมิง=虎妖（能化人附身的老虎精）；ป่าเสิงสาง=Soengsang 森林，又称 ดงกระดูก 白骨林；ขุดคุ้ย=Khudkui，猎人 Thap 的宠物仓鼠。昵称 ฉมิงน้อย（小 Chaming）可意译「小虎灵」，角色身份写仓鼠伙伴；กลุ่มปลดแอก=解放运动/反抗组织；คอบบร้า=COBRA 部队。",
       "watch_khrap": false,
-      "markdown": "| 泰文 | 自然中文 | 依据与用法 |\n| --- | --- | --- |\n| `เสือสมิง`、`สมิง` | 虎妖 | 泰国民间传说中修出法力、能变人形或附身的老虎精。片中是统治白骨林、刀枪不入、以活人献祭的「`เสือสมิงร้าย`」。访谈里说「`สมิงแปลงกายได้`」可译「虎妖会变身」。[TrueID 角色表 2026-11-14](https://entertainment.trueid.net/synopsis/QBVwR3RJweqY) |\n| `ป่าเสิงสาง`、`ดงกระดูก` | Soengsang 森林、白骨林 | `เสิงสาง` 也是呵叻府真实县名；作片中地名时写 Soengsang。 |\n| `ฉมิงน้อย`、`ขุดคุ้ย` | 小 Chaming（仓鼠）、Khutkhui | 正式预告亮相的萌宠角色，是一只名叫 `ขุดคุ้ย` 的仓鼠，人称 `ฉมิงน้อย`。`ขุดคุ้ย` 与导演昵称 `คุ้ย` 同字，是否有意致敬未见片方说明。[G24New 正式预告报道 2026-12](https://www.g24new.com/thaien/%E0%B8%A0%E0%B8%B2%E0%B8%9E%E0%B8%A2%E0%B8%99%E0%B8%95%E0%B8%A3%E0%B9%8C/%E0%B9%80%E0%B8%9B%E0%B8%B4%E0%B8%94%E0%B8%95%E0%B8%B1%E0%B8%A7%E0%B9%80%E0%B8%95%E0%B9%87%E0%B8%A1%E0%B8%84%E0%B8%A7%E0%B8%B2%E0%B8%A1%E0%B9%82%E0%B8%AB%E0%B8%94-%E0%B8%AA%E0%B8%A1%E0%B8%B4/) |\n| `ทีมควายป่า`、`แก๊งควายป่า` | 野水牛小队 | Santi 带领的特遣小队。`ควายป่า` 在泰语里也能当骂人「蠢牛」，访谈拿队名开玩笑时保留双关，例如「野水牛小队……听名字就像喜剧片」。 |\n| `กลุ่มปลดแอก` | 解放运动组织 | 2026-12-06 Rim Biang Podcast 中 自动字幕显示 Mario 介绍 Chomchay 的阵营时用了这个词，待听校；确认后按当句语气译「解放组织／反抗组织」，不加政治评论。 |\n| `คอบบร้า` | COBRA 部队 | Santi 的履历：参加过越战的 COBRA 部队。片方新闻稿写 `ทหารคอบบร้าผ่านสงครามเวียดนาม`。[แนวหน้า 2026-10-15](https://www.naewna.com/n/entertainment/naewna-entertainment/114270/) |",
+      "markdown": "| 泰文 | 自然中文 | 依据与用法 |\n| --- | --- | --- |\n| `เสือสมิง`、`สมิง` | 虎妖 | 泰国民间传说中修出法力、能变人形或附身的老虎精。片中是统治白骨林、刀枪不入、以活人献祭的「`เสือสมิงร้าย`」。访谈里说「`สมิงแปลงกายได้`」可译「虎妖会变身」。[TrueID 角色表 2026-11-14](https://entertainment.trueid.net/synopsis/QBVwR3RJweqY) |\n| `ป่าเสิงสาง`、`ดงกระดูก` | Soengsang 森林、白骨林 | `เสิงสาง` 也是呵叻府真实县名；作片中地名时写 Soengsang。 |\n| `ฉมิงน้อย`、`ขุดคุ้ย` | 小 Chaming（昵称可意译「小虎灵」）、Khudkui（名字） | 《森桑虎妖》中，Khudkui 是猎人 Thap（`ทัพ`）养的宠物仓鼠，也是野水牛小队的侦察帮手。它嗅觉敏锐，能追踪痕迹、提前察觉林中危险。片方把亲昵昵称 `ฉมิงน้อย` 和虎妖 `สมิง` 放在一起玩近音梗。「小虎灵」是昵称的中文意译，介绍角色身份时可写「猎人的仓鼠伙伴」。截至 2026-12-15，公开角色资料未确认它有虎灵、虎妖血统或变身设定。拉丁拼写取自片方所链接的角色账号 `@khudkui_chamingnoi`。名字 `ขุดคุ้ย` 与导演昵称 `คุ้ย` 同字，是否有意呼应待核。[13 Studio 角色卡](https://www.xitter.cf/13StudioTH/status/2122555339014873363) · [院线角色介绍](https://www.majorcineplex.com/news/dawn-of-soengsang-character-poster/) · [片方昵称用例](https://www.xitter.cf/13StudioTH/status/2118569066952564978) · [片方角色账号来源](https://www.xitter.cf/13StudioTH/status/2123689434482983060) |\n| `ทีมควายป่า`、`แก๊งควายป่า` | 野水牛小队 | Santi 带领的特遣小队。`ควายป่า` 在泰语里也能当骂人「蠢牛」，访谈拿队名开玩笑时保留双关，例如「野水牛小队……听名字就像喜剧片」。 |\n| `กลุ่มปลดแอก` | 解放运动组织 | 2026-12-06 Rim Biang Podcast 中 自动字幕显示 Mario 介绍 Chomchay 的阵营时用了这个词，待听校；确认后按当句语气译「解放组织／反抗组织」，不加政治评论。 |\n| `คอบบร้า` | COBRA 部队 | Santi 的履历：参加过越战的 COBRA 部队。片方新闻稿写 `ทหารคอบบร้าผ่านสงครามเวียดนาม`。[แนวหน้า 2026-10-15](https://www.naewna.com/n/entertainment/naewna-entertainment/114270/) |",
       "id": "80ddde48308b4fe5966e8ded7e93dcd9",
       "section": "Studio 维护条目",
       "anchor": "",
@@ -2566,7 +2571,7 @@
       "homophone_alert": "",
       "handoff_note": "Lena 在 Miu 宣传电影的帖子下评论「เจ้าฉมิงงงของชั้นนนนน」，拖长音撒娇式打趣。若片中被引用，保留亲昵与拖音，译「我的小 Chaming～」一类，不解读成告白或闺蜜。",
       "watch_khrap": false,
-      "markdown": "- **用例**　2026-10-15 Miu 发电影海报和宣传文，Lena 评论 `เจ้าฉมิงงงของชั้นนนนน`，媒体称之为甜蜜打趣。`เจ้า…` 是对小动物、小家伙式的亲昵称呼，`ของชั้น` 是「我的」，元音故意拖长。[daradaily 经 LINE TODAY 2026-10-15](https://today.line.me/th/v3/article/mWp3Vmz)\n- **`ฉมิง` 指什么**　`ฉมิงน้อย` 是 12 月正式预告才公开的仓鼠角色名，Lena 在 10 月的评论早于预告。她的用法也可能是把 `สมิง` 软化成可爱叫法，或拿 Chomchay 的 `ฉ` 音组合，均属推测，未见本人说明。\n- **字幕写法**　节目或直播引用这句话时，写「我的小 Chaming～」，第一次出现可加「＊注：Lena 在 Miu 电影帖下的评论，Chaming 取自片中的虎妖／萌宠名」。保留撒娇的长音和「我的」，不加「宝贝」「老婆」等原话没有的词，也不改成「好姐妹」。[本站的感情措辞约定](../subtitle-workflow.md#relationship-tone)",
+      "markdown": "- **用例**　2026-10-15 Miu 发电影海报和宣传文，Lena 评论 `เจ้าฉมิงงงของชั้นนนนน`，媒体称之为甜蜜打趣。`เจ้า…` 是对小动物、小家伙式的亲昵称呼，`ของชั้น` 是「我的」，元音故意拖长。[daradaily 经 LINE TODAY 2026-10-15](https://today.line.me/th/v3/article/mWp3Vmz)\n- **`ฉมิง` 指什么**　`ฉมิงน้อย` 是片方用于仓鼠 Khudkui 的昵称。13 Studio 11 月 6 日已用它和 `สมิง` 做宣传双关，11 月 17 日的角色卡明确了仓鼠身份。Lena 在 10 月的评论中借用了什么，仍待本人说明。[片方昵称用例](https://www.xitter.cf/13StudioTH/status/2118569066952564978) · [13 Studio 角色卡](https://www.xitter.cf/13StudioTH/status/2122555339014873363)\n- **字幕写法**　节目或直播引用这句话时，写「我的小 Chaming～」，第一次出现可加「＊注：Lena 在 Miu 电影帖下的评论，Lena 用「Chaming」打趣 Miu，具体用意待核」。保留撒娇的长音和「我的」，不加「宝贝」「老婆」等原话没有的词，也不改成「好姐妹」。[本站的感情措辞约定](../subtitle-workflow.md#relationship-tone)",
       "id": "ced907e7397f4fe58031a9e1bfdb2ca5",
       "section": "Studio 维护条目",
       "anchor": "",

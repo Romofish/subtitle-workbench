@@ -103,21 +103,24 @@ Reaction 画中画按原声和画面把现场对白、剧集对白分别成层�
 
 在同时装有 Antigravity 与本机 `codex` CLI 的 Windows 或 macOS 设备上，可由 Antigravity 主控直接按以下四步自动完成整集校对稿，全程把 Codex 的纯文本/查证/制版消耗隔离在 Codex 自身额度内，零占用 Gemini 多模态额度：
 
-1. **轻量切片 + 并行原生听译（Antigravity）**：B 类素材按静默切点切出 4–5 分钟 480p 看画片（≤ 25 MB，0 ms 校验），并行派发独立干净上下文子代理直听直看。**各子代理一律输出片内时码**，由合并脚本按 `clip_start_sec` 精确回算原片绝对时码，避免心算偏移错误；落盘 `泰中对照_Gemini初译.tsv`、`花字粗标清单.tsv`、`待查与疑点清单.tsv`。
-2. **自动派发 Codex 第一阶段（查证 + 盲审筛选 + 抽帧精轴）**：通过 `codex exec` 非交互运行，输出 `Codex专名查证与译注.md`、`Codex中文修订建议.tsv`、`花字精轴方案.tsv`（含 1080p 原帧核字）及精简的 `待Gemini终裁清单.tsv`（把全片需回听项压缩到少量真分歧）。
+1. **轻量切片 + 单遍并行原生听译（Antigravity）**：
+   - **≤ 5 分钟 B 类短片不切片**：时长不超过 5 分钟的干净素材直接从 `0.000s`（省略 `-ss`）编出**单个** 480p 看画片（≤ 25 MB，过 0 ms 校验），免去切段、对齐与接缝处理。超过 5 分钟的长片再按静音边界切出 4–5 分钟分段（非零起点必须对齐原片整帧间隔并加 `setpts=PTS-STARTPTS`）。
+   - **子代理「一遍直出」硬约束**：每个听译子代理仅对分配到的看画片调用 `read_file` **一次**，并只写入 **1 份**原始 TSV（用 `类别` 列区分 `dialogue` / `song` / `screen`，疑点记入 `备注`），由主控合并脚本统一拆分出 `泰中对照_Gemini初译.tsv`、`花字粗标清单.tsv`、`待查与疑点清单.tsv` 并回算 `orig_start_sec` 原片绝对时码。
+   - **严禁初译子代理越权跑重活**：初译子代理**严禁**调用 `run_command`、自跑 FFmpeg 切慢放片段或抽图网格、跑本地 ASR 或联网检索；将片名/角色/术语等关键背景浓缩内联进子代理提示词，避免多轮读大文档把单子代理拖成 10+ 轮超大上下文（易触发流超时与断连）。慢放复听统一留给第 3 步终裁，抽帧与查证统一留给第 2 步 Codex。
+2. **自动派发 Codex 第一阶段（查证 + 盲审筛选 + 克制抽帧精轴）**：通过 `codex exec` 非交互运行，输出 `Codex专名查证与译注.md`、`Codex中文修订建议.tsv`、`花字精轴方案.tsv` 及精简的 `待Gemini终裁清单.tsv`（把全片需回听项压缩到少量真分歧）。**克制 1080p 原帧抽取**：仅在花字切换或需核对避让的代表帧抽原图（短片约 15–30 张、长片约 20–40 张），禁止铺抽上百张全时轴原帧。
 3. **精准原声终裁（Antigravity）**：仅为 `待Gemini终裁清单.tsv` 中的少量时码截取短窗 WAV（疑难处附 0.8× 慢放）直听拍板，落盘 `Gemini原声终裁结论.tsv`。
 4. **自动派发 Codex 第二阶段（合稿 + 导出 + 试烧抽帧）**：合入全部终裁结论，导出 `字幕校对/` 下的整片 ASS、纯对白 SRT 与 `.SE.bookmarks`，执行全帧 libass 渲染/字体零报错校验、抽取 4 张代表性 1080p 试烧静帧，并生成 `工作稿/B站投稿选项.md` 与更新 `制作笔记.md`。整片 MP4 等人工在 SE 听校定稿后再一次压制。
 
 **调用前提与跨平台命令**：
 - 本机 `codex --version` 须与桌面版缓存格式兼容（实测须 **≥ 0.175.0**；旧版如 `0.142.0` 读桌面版 `models_cache.json` 会报 `missing field base_instructions` 并触发账号模型不可用错误）。
-- 提示词经 UTF-8 文件由标准输入传给 `codex exec -`，通过 `--add-dir` 放开节目下载目录写权限，默认用 `-m gpt-6.2-sol -c model_reasoning_effort=xhigh`（需要更深推理时改 `ultra`）：
+- 提示词经 UTF-8 文件由标准输入传给 `codex exec -`，通过 `--add-dir` 放开节目下载目录写权限。**按片长与复杂度分级设定推理强度**：≤ 10 分钟的常规 B 类片第一阶段默认 `-c model_reasoning_effort=high`（第二阶段机械合稿与导出可用 `medium`），15 分钟以上长片、多人抢话或需重度考据再上 `xhigh`（仅必要时用 `ultra`）：
 
 ```powershell
-# Windows (PowerShell)
-Get-Content -LiteralPath $promptFile -Raw -Encoding UTF8 | codex exec -m gpt-6.2-sol -c model_reasoning_effort=xhigh -C 'e:\SideJob\subtitle-workbench' --add-dir $epDir -s workspace-write -o $outMsg -
+# Windows (PowerShell) — 短片默认 high，长片/复杂考据改 xhigh，第二阶段机械导出可降为 medium
+Get-Content -LiteralPath $promptFile -Raw -Encoding UTF8 | codex exec -m gpt-6.2-sol -c model_reasoning_effort=high -C 'e:\SideJob\subtitle-workbench' --add-dir $epDir -s workspace-write -o $outMsg -
 ```
 
 ```bash
-# macOS (zsh / bash)
-codex exec -m gpt-6.2-sol -c model_reasoning_effort=xhigh -C "$REPO_DIR" --add-dir "$EP_DIR" -s workspace-write -o "$OUT_MSG" - < "$PROMPT_FILE"
+# macOS (zsh / bash) — 短片默认 high，长片/复杂考据改 xhigh，第二阶段机械导出可降为 medium
+codex exec -m gpt-6.2-sol -c model_reasoning_effort=high -C "$REPO_DIR" --add-dir "$EP_DIR" -s workspace-write -o "$OUT_MSG" - < "$PROMPT_FILE"
 ```
