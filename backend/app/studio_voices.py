@@ -8,6 +8,7 @@ import json
 import math
 from pathlib import Path
 import re
+import sqlite3
 import subprocess
 import tempfile
 import threading
@@ -17,6 +18,7 @@ from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import studio_audio
+from .media import linked_media_available
 from .store import connect, data_dir, mutate_project, now, read_project, segment, uid
 
 router = APIRouter(prefix="/api/studio")
@@ -64,6 +66,22 @@ class ApplyDraftSpeakers(BaseModel):
 class Enrollment(CurrentCue):
     performer: str = Field(min_length=1, max_length=80)
     confirmed_clean_single: bool
+    tone: str = Field(default="", max_length=60)
+
+
+class VoiceTone(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tone: str = Field(max_length=60)
+
+
+class AuditPage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    offset: int = Field(default=0, ge=0)
+    document_revision: int | None = Field(default=None, ge=0)
+    library_revision: str | None = Field(default=None, min_length=64, max_length=64)
+
+
+AUDIT_PAGE_SIZE = 64
 
 
 def library():
@@ -73,7 +91,16 @@ def library():
         project_id TEXT NOT NULL, source_name TEXT NOT NULL, media_sha TEXT NOT NULL,
         track INTEGER NOT NULL, start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL,
         model TEXT NOT NULL, vector TEXT NOT NULL, pcm BLOB NOT NULL, created TEXT NOT NULL,
+        tone TEXT NOT NULL DEFAULT '',
         UNIQUE(media_sha,track,start_ms,end_ms,model))""")
+    if "tone" not in {row["name"] for row in conn.execute("PRAGMA table_info(studio_voice_samples)")}:
+        try:
+            conn.execute("ALTER TABLE studio_voice_samples ADD COLUMN tone TEXT NOT NULL DEFAULT ''")
+        except sqlite3.OperationalError as exc:
+            # Another Studio request may have finished the same upgrade.
+            if "duplicate column name: tone" not in str(exc).lower():
+                conn.close()
+                raise
     return conn
 
 
@@ -99,11 +126,15 @@ def current(pid, sid, revision):
     media = project.get("media") or {}
     if not media.get("sha256") or media.get("selected_audio_track") is None:
         raise HTTPException(422, "请先关联带所选音轨的原片。")
+    if sid in overlapping_cues(dialogue_cues(project)):
+        cue = cue | {"overlap": True}
     return media, cue
 
 
 def audio_issue(cue):
     evidence = cue.get("voice_evidence") or {}
+    if cue.get("kind", "dialogue") != "dialogue":
+        return "请使用对白，跳过花字、译注和歌词。"
     if cue["overlap"] or evidence.get("stem") or len(evidence.get("candidates", [])) > 1:
         return "这句有抢话，请回听原声与分轨。"
     if cue["unclear"]:
@@ -113,15 +144,17 @@ def audio_issue(cue):
     return ""
 
 
-def aligned_pcm(media):
+def aligned_pcm(media, *, cache_dir=None):
     """Decode once per source and track; subsequent reads seek directly to sample offsets."""
     path = Path(media.get("path") or "")
     if not path.is_file():
         raise HTTPException(404, "找不到本机原片，请重新关联。")
+    if not linked_media_available(media):
+        raise HTTPException(409, "原片已变更，请重新关联后核对。")
     stat = path.stat()
     key = (media["sha256"], media["selected_audio_track"], stat.st_size, stat.st_mtime_ns)
     digest = hashlib.sha256(json.dumps(key).encode()).hexdigest()
-    cache = data_dir() / "voice-audio-cache-v1"
+    cache = cache_dir if cache_dir is not None else data_dir() / "voice-audio-cache-v1"
     target = cache / (digest + ".pcm")
     if target.is_file():
         return target
@@ -167,13 +200,23 @@ def sample_and_vector(media, cue):
     return audio, vector
 
 
-FIELDS = "id,performer,cue_speaker,project_id,source_name,media_sha,track,start_ms,end_ms,model,created"
+FIELDS = "id,performer,cue_speaker,project_id,source_name,media_sha,track,start_ms,end_ms,model,created,tone"
 
 
 @router.get("/voice-samples")
 def samples():
     with closing(library()) as conn:
         return [dict(row) for row in conn.execute(f"SELECT {FIELDS} FROM studio_voice_samples ORDER BY performer,created DESC")]
+
+
+@router.patch("/voice-samples/{sample_id}")
+def update_tone(sample_id: str, body: VoiceTone):
+    tone = body.tone.strip()
+    with closing(library()) as conn, conn:
+        changed = conn.execute("UPDATE studio_voice_samples SET tone=? WHERE id=?", (tone, sample_id))
+        if not changed.rowcount:
+            raise HTTPException(404, "这段声音样本已移除。")
+    return {"id": sample_id, "tone": tone}
 
 
 @router.post("/projects/{pid}/segments/{sid}/voice-sample")
@@ -201,7 +244,8 @@ def enroll(pid: str, sid: str, body: Enrollment):
         latest_cue = segment(latest, sid)
         new_media = latest.get("media") or {}
         if (latest_cue["revision"] != body.revision or new_media.get("sha256") != origin[0]
-                or new_media.get("selected_audio_track") != origin[1]):
+                or new_media.get("selected_audio_track") != origin[1]
+                or sid in overlapping_cues(dialogue_cues(latest))):
             raise HTTPException(409, "发言或原片已经修改，请重新确认。")
         old = conn.execute("SELECT id,performer FROM studio_voice_samples WHERE "
             "media_sha=? AND track=? AND start_ms=? AND end_ms=? AND model=?", origin).fetchone()
@@ -211,9 +255,9 @@ def enroll(pid: str, sid: str, body: Enrollment):
             return {"id": old["id"]}
         sample_id = uid()
         conn.execute("""INSERT INTO studio_voice_samples
-            (id,performer,cue_speaker,project_id,source_name,media_sha,track,start_ms,end_ms,model,vector,pcm,created)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""", (sample_id, performer, cue["speaker"], pid,
-            media.get("filename") or latest["name"], *origin, json.dumps(vector), pcm, now()))
+                (id,performer,cue_speaker,project_id,source_name,media_sha,track,start_ms,end_ms,model,vector,pcm,created,tone)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (sample_id, performer, cue["speaker"], pid,
+            media.get("filename") or latest["name"], *origin, json.dumps(vector), pcm, now(), body.tone.strip()))
         return {"id": sample_id}
 
 
@@ -285,14 +329,126 @@ def reference_rows(conn, model, media, cues, include_same):
         any(r["start_ms"] < c["end_ms"] and r["end_ms"] > c["start_ms"] for c in cues))]
 
 
+def audit_references(media_sha, *, include_pcm):
+    # Re-encode PCM with both current models, never mix vector spaces from older registrations.
+    columns = "id, performer, media_sha, track, start_ms, end_ms, tone"
+    with closing(library()) as conn:
+        records = conn.execute(
+            f"SELECT {columns}{', pcm' if include_pcm else ''} FROM studio_voice_samples "
+            "WHERE media_sha != ? ORDER BY id", (media_sha,))
+        rows = [dict(r) for r in records]
+    signature = [[v for k, v in r.items() if k != "pcm"] for r in rows]
+    revision = hashlib.sha256(json.dumps(signature).encode()).hexdigest()
+    return revision, rows
+
+
+def overlapping_cues(cues):
+    """Find both sides of an overlap, including nested intervals and page boundaries."""
+    latest = None
+    overlaps = set()
+    for cue in cues:
+        if latest is not None and latest["end_ms"] > cue["start_ms"]:
+            overlaps.update((latest["segment_id"], cue["segment_id"]))
+        if latest is None or latest["end_ms"] < cue["end_ms"]:
+            latest = cue
+    return overlaps
+
+
+def dialogue_cues(project):
+    return sorted((s for s in project["segments"] if not s.get("deleted")
+                   and s.get("kind", "dialogue") == "dialogue"),
+                  key=lambda s: (s["start_ms"], s["end_ms"]))
+
+
+def audit_issue(cue, overlaps, duration):
+    if cue["segment_id"] in overlaps:
+        return "字幕与另一句重叠，请连同前后原声核对换人时间。"
+    if duration and cue["end_ms"] > duration:
+        return "字幕超出原片，请核对时间。"
+    if cue["end_ms"] - cue["start_ms"] < 2000:
+        return "不足两秒，请连听前后两秒，核对短应答和叠话。"
+    return audio_issue(cue)
+
+
+def audit_status(speaker, candidate):
+    if not candidate:
+        return "unknown"
+    current_name = speaker.casefold().strip()
+    if current_name in UNKNOWN_SPEAKERS or CLUSTER_LABEL.fullmatch(current_name):
+        return "suggestion"
+    return "match" if current_name == candidate.casefold() else "conflict"
+
+
+@router.post("/projects/{pid}/voice-audit")
+def audit_voices(pid: str, body: AuditPage):
+    """Read-only cross-recording checks, including already reviewed dialogue."""
+    from . import studio_voice_engine
+
+    project = read_project(pid)
+    revision = project["document_revision"]
+    media = project.get("media") or {}
+    if not media.get("sha256") or media.get("selected_audio_track") is None:
+        raise HTTPException(422, "请先关联同版原片与音轨。")
+    if not linked_media_available(media):
+        raise HTTPException(409, "原片已移动或变更，请重新关联后核对。")
+    if body.offset and (body.document_revision is None or not body.library_revision):
+        raise HTTPException(422, "继续复核需要原有的字幕和样本库版本。")
+    if body.document_revision is not None and body.document_revision != revision:
+        raise HTTPException(409, "字幕已变更，请重新复核。")
+    lib_rev, refs = audit_references(media["sha256"], include_pcm=True)
+    if body.library_revision and lib_rev != body.library_revision:
+        raise HTTPException(409, "参考声音已变更，请重新复核。")
+    if len({ref["performer"].strip().casefold() for ref in refs}) < 2:
+        raise HTTPException(422, "排除本片后，至少需要两位不同发声者的参考样本。")
+
+    cues = dialogue_cues(project)
+    overlaps = overlapping_cues(cues)
+    rows, spans, selected = [], [], []
+    for cue in cues[body.offset:body.offset + AUDIT_PAGE_SIZE]:
+        issue = audit_issue(cue, overlaps, media.get("duration_ms"))
+        row = dict(sid=cue["segment_id"], start_ms=cue["start_ms"], end_ms=cue["end_ms"],
+                   speaker=cue["speaker"], status="timing", reason=issue,
+                   candidate=None, sample_id=None, scores=[])
+        rows.append(row)
+        if not issue:
+            spans.append((cue["start_ms"], cue["end_ms"]))
+            selected.append(row)
+    if spans:
+        results = studio_voice_engine.compare(media, spans, refs)
+        tones = {ref["id"]: ref["tone"] for ref in refs}
+        for row, result in zip(selected, results, strict=True):
+            row.update(result)
+            if row["sample_id"]:
+                row["sample_tone"] = tones[row["sample_id"]]
+            row["status"] = audit_status(row["speaker"], row["candidate"])
+        # The editor, relink dialog or library may have changed during a slow batch.
+        latest = read_project(pid)
+        current_media = latest.get("media") or {}
+        if (latest["document_revision"] != revision or not linked_media_available(current_media)
+                or any(current_media.get(k) != media[k] for k in ("sha256", "selected_audio_track"))
+                or audit_references(media["sha256"], include_pcm=False)[0] != lib_rev):
+            raise HTTPException(409, "字幕、原片或参考声音已变更，请重新复核。")
+    end = body.offset + len(rows)
+    return dict(document_revision=revision, library_revision=lib_rev, total=len(cues),
+                next_offset=end if end < len(cues) else None, rows=rows)
+
+
 def cluster_members(project):
+    provenance = (project.get("track") or {}).get("asr") or {}
+    media = project.get("media") or {}
+    if media and any(provenance.get(origin) is not None and provenance[origin] != media.get(current)
+                     for origin, current in (("media_sha256", "sha256"), ("audio_track", "selected_audio_track"))):
+        return {}
     groups = defaultdict(list)
-    for cue in project["segments"]:
+    cues = dialogue_cues(project)
+    overlaps = overlapping_cues(cues)
+    for cue in cues:
         evidence = cue.get("voice_evidence") or {}
         labels = evidence.get("candidates") or ()
-        if cue.get("deleted") or len(labels) != 1 or not isinstance(labels[0], str) or not CLUSTER_LABEL.fullmatch(labels[0]):
+        if len(labels) != 1 or not isinstance(labels[0], str) or not CLUSTER_LABEL.fullmatch(labels[0]):
             continue
-        if cue.get("kind") == "screen" or evidence.get("stem") or cue.get("overlap"):
+        if (audit_issue(cue, overlaps, media.get("duration_ms")) or cue.get("timing_changed")
+                or any(evidence.get(key, cue[key]) != cue[key] for key in ("start_ms", "end_ms"))):
             continue
         groups[labels[0]].append(cue)
     return groups
@@ -303,23 +459,10 @@ def needs_speaker(cue):
             and cue["review_status"] != "reviewed" and not cue.get("speaker", "").strip())
 
 
-def draft_speaker_evidence(cue):
-    evidence = cue["voice_evidence"]
-    return (cue.get("kind", "dialogue") == "dialogue" and not cue.get("unclear")
-            and not cue.get("timing_changed") and bool(cue.get("source_text", "").strip())
-            and all(evidence.get(key, cue[key]) == cue[key] for key in ("start_ms", "end_ms")))
-
-
 def draft_speaker_groups(project):
-    provenance = (project.get("track") or {}).get("asr") or {}
-    media = project.get("media") or {}
-    if media and any(provenance.get(origin) is not None and provenance[origin] != media.get(current)
-                     for origin, current in (("media_sha256", "sha256"), ("audio_track", "selected_audio_track"))):
-        return []
-
     groups = []
     for label, cues in sorted(cluster_members(project).items()):
-        members = [cue for cue in cues if draft_speaker_evidence(cue)]
+        members = [cue for cue in cues if cue.get("source_text", "").strip()]
         if not members:
             continue
         known = {}

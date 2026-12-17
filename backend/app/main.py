@@ -931,10 +931,11 @@ from .studio_compare import router as studio_compare_router
 app.include_router(studio_router)
 app.include_router(studio_draft_router)
 app.include_router(studio_compare_router)
-from . import studio_gemini, studio_scene_planner, studio_voices, studio_watch
+from . import studio_gemini, studio_scene_planner, studio_voices, studio_voice_creation, studio_watch
 app.include_router(studio_gemini.router)
 app.include_router(studio_scene_planner.router)
 app.include_router(studio_voices.router)
+app.include_router(studio_voice_creation.router)
 app.include_router(studio_watch.router)
 from . import studio_kb_ai, studio_kb_sync, studio_review_diff, studio_export, studio_gemini_api, studio_monthly, studio_codex_review
 

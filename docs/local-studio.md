@@ -49,6 +49,35 @@ Invoke-RestMethod "$studioUrl/api/studio/kb/ai/draft" -Method Post -Form $reques
 
 Studio 内下载和「本地文件」上传的素材位于数据目录的 `studio-sources/`，默认数据目录为 `.workbench-data/`。「导入文件夹」直接关联已有下载原片。每次分析绑定原片 SHA-256、所选音轨与模型，切换素材后仍可回听旧项目绑定的原片。Studio 里已经建好的项目可把导出的制作文件放到原片对应的下载目录，具体落盘位置按片目的制作目录约定核对。[每期制作目录](subtitle-workflow.md#production-layout)
 
+### 全片声纹复核
+
+打开已关联同版音轨的字幕项目，进入右侧「说话人与声音 → 全片声纹复核 → 开始双模型复核」。已有手改或已审姓名也会检查。没有泰语初稿或匿名声音组也能用。每批处理至多 64 句，停止后可查看已完成的批次。点击结果中的时码回到原片。试听对照样音时原片暂停。
+
+| 筛选项 | 如何处理 |
+| --- | --- |
+| 姓名冲突 | 先核对时间，再比较原声和参考音。剧中角色、模仿、画外接话以及同一人给玩偶配音，都需要结合画面判断。 |
+| 待确认候选 | 原姓名空白或未确认。听过后可在当前字幕中自行填写。 |
+| 时轴与叠话 | 不足 2 秒、超过 30 秒、时码异常、叠话、已标听不清或多声源都跳过辨人。可将前后余量调至 2 秒。 |
+| 未确认 | 两模型未同时通过，或音频无效。保留其他人的可能性。 |
+| 与标注一致 | 声音候选与当前姓名相同，人工审阅状态不变。 |
+
+复核仅返回可定位的结果。工作台不据此改稿、批填、确认发言者或增补样本。改动字幕或样本后请重新复核。「说话人初稿」和「跨片音色提示与样本库」里的旧单模型提示、人工批填仍为独立入口。
+
+在「跨片音色提示与样本库」中登记时，确认是真实发声者的清晰单人原声，填写可选语气，如「轻声收尾」。在「已登记样本」按人名、语气或来源搜索，可编辑语气或移除样本。语气供选听，不参与自动情绪推断。样音和特征保存在本机声音库。全片复核只运行本地模型，另行打包或发送交接材料时请检查是否勾选了参考音。
+
+复核会排除同一原片哈希下的全部样本，至少需两位可比较的发声者。使用本机 `output/speaker-diarization/` 下的 `3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx` 和 `nemo_en_titanet_small.onnx`。每个模型分别计算归一化参考中心和余弦相似度。当前试行门槛依次为 0.50、0.60，两个模型均需领先第二名至少 0.10 且指向同一人。相似度不能换算成正确率。
+
+已有经回听的站内样本表，可用工作台 Python 运行 [参考音导入脚本](../scripts/import_voice_references.py)。按片目读取「中文字幕制作/工作稿」中的 TSV，仅取「声纹比对候选」。默认只校验，明确加 `--apply` 后才整批登记。重复导入保留原标签。旧稿对照结果见[实测记录](workflow-validation.md#voice-audit-20261216)。
+
+### 声音创作中心
+
+从左栏进入[声音创作中心](http://127.0.0.1:8765/voice-studio)。可独立于字幕项目使用。当前部署的 [Seed-VC v1](https://github.com/Plachtaa/seed-vc/tree/51383efd921027683c89e5348211d93ff12ac2a8) 仅做已授权的非音乐对白换声，需要先录好对白。未提供文字朗读或歌声转换。
+
+1. 选择 1–30 秒单人对白。在「声音样本库」选择发声者和语气，先试听清晰度。也可以上传 2–30 秒的参考音，模型最多取前 25 秒。每个文件限 20 MiB、单条音轨。
+2. 样本库直接读取所选样本的原始录音。声纹向量用于辨人，语气标签用于选听。换声无需重新登记或训练。用于字幕辨人的录音需另有配音授权才能用于合成。
+3. 确认授权后点「开始换声」。默认 10 步，另可选 20 或 30 步。本机一次只接一个换声任务，启动前要求 0 号 NVIDIA 显卡至少有 4000 MiB 空闲显存。转换完成后退出推理进程并释放显存。
+4. 在「试听对比」切换原声与合成配音，离开页面前下载需要保留的 WAV（22.05 kHz，单声道，16 位 PCM）。本功能不改写字幕和参考音。分享时标明 AI 合成配音。
+
 ### Codex/Claude 独译与合稿
 
 - **Studio 自动运行**　「用 Codex 独译整片泰文」和「用 Codex 对照三稿并合稿」调用本机 Codex CLI，每批单独保存。需已配置可用的 CLI 登录与网络。
@@ -104,6 +133,17 @@ py -3.11 scripts/install_studio_audio.py --setup-python --review-models
 ```
 
 此脚本在 `.runtime/studio-python/` 建独立环境，在 `.runtime/studio-audio/` 安装并校验默认链路的权重和 NeMo Vulkan 程序。推理依赖可用的 NVIDIA 驱动、CUDA 12 和 cuDNN 9 运行库，FFmpeg/ffprobe 使用工作台原有安装。当前机器复用 `vocal-separator/venv/Lib/site-packages/torch/lib` 的运行库，也可用环境变量 `STUDIO_CUDA_DLL_DIR` 指定。可选的 BS-RoFormer 复用[本机音频工具及权重](agent-audio-visual-runbook.md)。RNN-T 使用 `scripts/install_thai_asr.py --model typhoon`；千问 1.7B 备用听写模型由 `--review-models` 安装。Sherpa 分人模型沿用本机安装。重现实验确需退役 0.6B 时可用 `py -3.11 scripts/install_thai_asr.py --model qwen06-legacy` 恢复固定版六个文件并核对 SHA-256。下载安装模型需要联网，语音分析在本机运行。
+
+### 重建声音创作中心
+
+仅在另装或修复时使用。先装好 Git、curl、FFmpeg、FFprobe 和工作台的 Windows 人声分离环境（本机用 Python 3.11、PyTorch 和 torchaudio 2.6.0+cu124）。安装器在 `.runtime/seed-vc-python` 建单独的环境，通过 `shared_cuda.pth` 读取已有分离环境的依赖。首次联网安装后，转换仅用本地模型。准备好两段有权使用的单声道 22050 Hz 测试对白，替换下面的示例路径。
+
+```powershell
+py -3.11 scripts/install_studio_seed_vc.py --setup-python --smoke .\source.wav .\reference.wav
+py -3.11 scripts/install_studio_seed_vc.py --verify
+```
+
+第一条命令校验固定版本的代码与八个模型文件，离线试转成功才写入 `.runtime/seed-vc/ready.json`。第二条仅检查本地版本及文件摘要。日常仍从 `start.cmd` 启动。显存与耗时见[本机实测](workflow-validation.md#voice-creation-20261217)。
 
 ## 月度实测与周巡查
 

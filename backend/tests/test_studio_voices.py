@@ -36,6 +36,77 @@ def endpoint(pid, action):
     return f"/api/studio/projects/{pid}/segments/cue/voice-{action}"
 
 
+def test_upgrade_and_edit_tone_preserve_old_audio_and_labels(client):
+    # Older releases created this table without the tone column.
+    from contextlib import closing
+    with closing(voices.library()) as conn, conn:
+        conn.execute("ALTER TABLE studio_voice_samples DROP COLUMN tone")
+        conn.execute("INSERT INTO studio_voice_samples VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                     ("old", "Lena", "Alin", "old-film", "old.mp4", "oldsha", 1,
+                      0, 3000, "oldmodel", "[1,0]", b"oldpcm", "2026"))
+    url = "/api/studio/voice-samples"
+    old, = client.get(url).json()
+    assert old["tone"] == "" and old["cue_speaker"] == "Alin"
+    assert client.patch(url + "/old", json={"tone": "  轻声  "}).json() == {"id": "old", "tone": "轻声"}
+    assert client.patch(url + "/old", json={"tone": "x"*61}).status_code == 422
+    assert client.patch(url + "/old", json={"tone": "", "performer": "Miu"}).status_code == 422
+    assert client.patch(url + "/none", json={"tone": ""}).status_code == 404
+    assert client.get(url).json() == [old | {"tone": "轻声"}]
+    assert client.get(url + "/old/audio").content.endswith(b"oldpcm")
+
+
+def test_read_only_voice_audit_handles_overlap_and_stale_pages(client, monkeypatch, tmp_path):
+    from app import studio_voice_engine as engine
+    from app.subtitles import new_segment
+
+    def add(pid, name):
+        project(pid, pid, speaker=name)
+        return client.post(endpoint(pid, "sample"), json=dict(
+            performer=name, revision=1, confirmed_clean_single=True, tone="  反问  ")).json()["id"]
+
+    lena = add("a", "Lena")
+    add("b", "Miu")
+    add("same", "Ann")
+    path = tmp_path / "source.mkv"
+    path.touch()
+    def cue(start, end, name="", **changes):
+        return new_segment(start, end, "声纹检查") | dict(speaker=name) | changes
+
+    cues = [cue(0, 3000, "Miu", review_status="reviewed"), cue(3000, 5500),
+            cue(6000, 12000, "Lena"), cue(7500, 8500), cue(9000, 11500), cue(12000, 12500),
+            cue(13000, 16000, "lena"), cue(16000, 19000), cue(19000, 22000, unclear=True),
+            cue(100, 400, kind="screen"), cue(0, 3100, deleted=True), cue(3000, 5300, kind="song")]
+    original = create_project(dict(project_id="test", name="test", updated_at="now", document_revision=1,
+        media=dict(sha256="same", selected_audio_track=1, path=str(path)), segments=cues))
+    url = "/api/studio/projects/test/voice-audit"
+    def compare(media, spans, refs):
+        assert sorted(r["performer"] for r in refs) == ["Lena", "Miu"]
+        assert all(r["tone"] == "反问" for r in refs)
+        return [dict(candidate="Lena" if a != 16000 else None, sample_id=lena if a != 16000 else None,
+                     reason="", scores=[]) for a, b in spans]
+    monkeypatch.setattr(engine, "compare", compare)
+    monkeypatch.setattr(voices, "AUDIT_PAGE_SIZE", 3)
+    first = client.post(url, json={}).json()
+    assert first["total"] == 9 and first["next_offset"] == 3
+    assert [r["status"] for r in first["rows"]] == ["conflict", "suggestion", "timing"]
+    assert first["rows"][0]["sample_tone"] == "反问"
+    assert "pcm" not in json.dumps(first) and "vector" not in json.dumps(first)
+    nested = f"/api/studio/projects/test/segments/{cues[2]['segment_id']}/voice-match"
+    assert client.post(nested, json={"revision": 1}).json()["candidate"] is None
+    cursor = dict(document_revision=1, library_revision=first["library_revision"], offset=3)
+    second = client.post(url, json=cursor).json()
+    assert all(r["status"] == "timing" and not r["candidate"] for r in second["rows"])
+    last = client.post(url, json=cursor | {"offset": 6}).json()
+    assert not last["next_offset"]
+    assert [r["status"] for r in last["rows"]] == ["match", "unknown", "timing"]
+    assert client.post(url, json={"offset": 3}).status_code == 422
+    assert client.post(url, json=cursor | {"document_revision": 2}).status_code == 409
+    client.delete(f"/api/studio/voice-samples/{lena}").raise_for_status()
+    assert client.post(url, json=cursor).status_code == 409
+    assert client.post(url, json={}).status_code == 422
+    assert read_project("test") == original
+
+
 def test_library_and_suggestion_keep_documents_and_actual_voice_separate(client):
     original = project("a", "video-1")
     project("duplicate-media", "video-1")
@@ -62,6 +133,7 @@ def test_library_and_suggestion_keep_documents_and_actual_voice_separate(client)
 
 
 @pytest.mark.parametrize("changes,body_changes", [
+    ({"kind":"song"},{}), ({"kind":"screen"},{}),
     ({"overlap":True},{}), ({"unclear":True},{}), ({"review_status":"needs_review"},{}),
     ({"speaker":"未确认"},{}), ({"end_ms":1200},{}), ({"voice_evidence":{"stem":"A"}},{}),
     ({"voice_evidence":{"candidates":["speaker_1","speaker_2"]}},{}),

@@ -99,28 +99,76 @@ Reaction 画中画按原声和画面把现场对白、剧集对白分别成层�
 | 专名、梗与歌名查证 | Codex/Claude | 主译留下线索与原片时码，按一手出处查证。简单且影响首次理解的专名可在初译时查。 |
 | 合稿、压制验收与工具维护 | Codex/Claude | 检查整片 ASS、SRT 和各自 SE 书签。确认成片时从原片一次合成投稿 MP4，检查完整解码、同步、画面和 B 站投稿选项。 |
 
+<a id="codex-dispatch"></a>
+
 ### Antigravity 自动联动本机 Codex CLI（两段接力）
 
-在同时装有 Antigravity 与本机 `codex` CLI 的 Windows 或 macOS 设备上，可由 Antigravity 主控直接按以下四步自动完成整集校对稿，全程把 Codex 的纯文本/查证/制版消耗隔离在 Codex 自身额度内，零占用 Gemini 多模态额度：
+**Gemini/Antigravity 主控先读本节，再派单。** 开工按[同剧人物与术语复用](knowledge/README.md#cast-reuse)整理本期写法、已核关系和例外。第一阶段把文本、画面、必要的外部查证分成独立任务，终裁清单先交。第二阶段在各项结果核齐后由一方合稿。保留用户指定的主译、交付范围和人工稿。
 
 1. **轻量切片 + 单遍并行原生听译（Antigravity）**：
    - **≤ 5 分钟 B 类短片不切片**：时长不超过 5 分钟的干净素材直接从 `0.000s`（省略 `-ss`）编出**单个** 480p 看画片（≤ 25 MB，过 0 ms 校验），免去切段、对齐与接缝处理。超过 5 分钟的长片再按静音边界切出 4–5 分钟分段（非零起点必须对齐原片整帧间隔并加 `setpts=PTS-STARTPTS`）。
-   - **子代理「一遍直出」硬约束**：每个听译子代理仅对分配到的看画片调用 `read_file` **一次**，并只写入 **1 份**原始 TSV（用 `类别` 列区分 `dialogue` / `song` / `screen`，疑点记入 `备注`），由主控合并脚本统一拆分出 `泰中对照_Gemini初译.tsv`、`花字粗标清单.tsv`、`待查与疑点清单.tsv` 并回算 `orig_start_sec` 原片绝对时码。
-   - **严禁初译子代理越权跑重活**：初译子代理**严禁**调用 `run_command`、自跑 FFmpeg 切慢放片段或抽图网格、跑本地 ASR 或联网检索；将片名/角色/术语等关键背景浓缩内联进子代理提示词，避免多轮读大文档把单子代理拖成 10+ 轮超大上下文（易触发流超时与断连）。慢放复听统一留给第 3 步终裁，抽帧与查证统一留给第 2 步 Codex。
-2. **自动派发 Codex 第一阶段（查证 + 盲审筛选 + 克制抽帧精轴）**：通过 `codex exec` 非交互运行，输出 `Codex专名查证与译注.md`、`Codex中文修订建议.tsv`、`花字精轴方案.tsv` 及精简的 `待Gemini终裁清单.tsv`（把全片需回听项压缩到少量真分歧）。**克制 1080p 原帧抽取**：仅在花字切换或需核对避让的代表帧抽原图（短片约 15–30 张、长片约 20–40 张），禁止铺抽上百张全时轴原帧。
-3. **精准原声终裁（Antigravity）**：仅为 `待Gemini终裁清单.tsv` 中的少量时码截取短窗 WAV（疑难处附 0.8× 慢放）直听拍板，落盘 `Gemini原声终裁结论.tsv`。
-4. **自动派发 Codex 第二阶段（合稿 + 导出 + 试烧抽帧）**：合入全部终裁结论，导出 `字幕校对/` 下的整片 ASS、纯对白 SRT 与 `.SE.bookmarks`，执行全帧 libass 渲染/字体零报错校验、抽取 4 张代表性 1080p 试烧静帧，并生成 `工作稿/B站投稿选项.md` 与更新 `制作笔记.md`。整片 MP4 等人工在 SE 听校定稿后再一次压制。
+   - **每段独立初译**：每个听译代理仅对分配到的看画片调用 `read_file` **一次**，并只写入 **1 份**原始 TSV（用 `类别` 列区分 `dialogue` / `song` / `screen`，疑点记入 `备注`），由主控合并脚本统一拆分出 `泰中对照_Gemini初译.tsv`、`花字粗标清单.tsv`、`待查与疑点清单.tsv` 并回算 `orig_start_sec` 原片绝对时码。
+   - 初译代理禁止调用 `run_command`、自跑 FFmpeg 切慢放片段或抽图网格、跑本地 ASR 或联网检索；将片名/角色/术语等关键背景写进分段提示词，避免反复读取长文档。慢放复听统一留给第 3 步终裁，抽帧与查证统一留给第 2 步 Codex。
+   - 主控用 UTF-8 TSV 保存初译，表头依次为 `分段 原片起点 原片终点 层级 类别 说话人 受话人 听校泰文 简体中文 置信度 备注`，用制表符分列。时码用原片 `HH:MM:SS,mmm`，层级区分现场、剧集、花字等，置信度用 A–D。核齐分段与接缝后固定本批版本。
+2. **第一阶段并行派单。** 使用下面的生成命令。对本批实际生成的每份提示词，在**同一轮**各发一个独立后台 `run_command`，每个任务单独记录编号、日志和回执。首个请求发出后不要等它完成才发下一个。并发受限先发文本，空出位置就补其他任务。不得把三个职责重新塞入一份长提示。
+3. **Gemini 随到随听。** 关注文本任务发布的清单，后台任务通知只是提醒。清单校验通过即切同版短窗 WAV 回听，可与中文修订、画面和查证并行。疑难处用 0.8× 慢放，重叠或强配乐处对照原声和短窗分离人声。保留真实重复、完整话轮及原话支持的双关。未听清或无音频能力时留待核。
+4. **第二阶段合稿、导出与试烧。** 通过下方合稿检查后再派发。导出 `字幕校对/` 的整片 ASS、对白与歌词 SRT 及对应 `.SE.bookmarks`。执行全帧 libass 渲染和字体检查，至少抽查 4 张有代表性的 1080p 试烧静帧。更新制作笔记，按本期要求附 B 站投稿选项。整片 MP4 等人工在 SE 听校定稿后再一次压制。
+   - 第二阶段提示词写明顶注使用 `TranslatorNote` 的顶部居中位置。导出后检查该样式的事件是否带有覆盖定位的标签，逐条核对顶注试烧画面。顶注试烧帧可集中放在一张对照图中。[顶注位置与避让](subtitle-workflow.md#4-查证译注和花字按人物排版)
 
-**调用前提与跨平台命令**：
-- 本机 `codex --version` 须与桌面版缓存格式兼容（实测须 **≥ 0.175.0**；旧版如 `0.142.0` 读桌面版 `models_cache.json` 会报 `missing field base_instructions` 并触发账号模型不可用错误）。
-- 提示词经 UTF-8 文件由标准输入传给 `codex exec -`，通过 `--add-dir` 放开节目下载目录写权限。**按片长与复杂度分级设定推理强度**：≤ 10 分钟的常规 B 类片第一阶段默认 `-c model_reasoning_effort=high`（第二阶段机械合稿与导出可用 `medium`），15 分钟以上长片、多人抢话或需重度考据再上 `xhigh`（仅必要时用 `ultra`）：
+#### 第一阶段分工
+
+| 独立任务 | 只做这些工作 | 独占产物（本期工作稿） |
+| --- | --- | --- |
+| `review` 文本 | 全片双向查漏、跨段接缝、说话双方、称呼、否定、数字、歌词、语气及译文。英文仅在初译完成后逐段只读筛查，不得据此生成泰文、中文、补词或时轴。 | 先发布 `待Gemini终裁清单.tsv`，再写 `Codex中文修订建议.tsv`。无疑点也交表头。 |
+| `picture` 画面 | 先低清定位，回原画核字幕条、花字、关键切换和避让。1080p 原帧只取有用证据，短片约 15–30 张，长片约 20–40 张，少于此数无需凑数。 | `花字精轴方案.tsv`、`画面识别/`。Reaction 另交 `画面布局与字幕位置.tsv`、本期 ASS 样式模板。 |
+| `facts` 定向查证 | 仅本期新出现、缺资料或有具体反证且影响理解的字段。先核本地证据，再按问题查片方等一手来源。 | `Codex专名查证与译注.md`，逐项列时码、出处、结论或未决点、首现短注。无需查证时由主控在制作笔记记复用依据，跳过此任务。 |
+
+- 只有 `facts` 可联网。已核人物不重查演员表或搜头像，已知 OST 先对本期实际唱段，曲目或版本有矛盾才进一步比对。每个不同问题最多查两轮，第一轮有充分依据即停，第二轮只追新线索。仍存疑就带时码、已查依据与待核字段交主控，不能凭搜索摘要猜定。重复出现的同一问题合并，保留各处时码。
+- 共用同版只读初译和本期说明。每项只写自己的产物和独立临时文件，不改初译、人工稿、总库或其他任务的表格。发布前校验版本与内容，在同目录写临时文件再一次改名。主控先归档旧批次，避免误读旧清单。中断时检查已落盘结果，按任务和缺失范围续做。回执空白不能证明产物有效或失效。第一阶段不做试烧。
+
+#### 生成提示词与启动任务
+
+从仓库根目录执行 [prepare_codex_stage1.py](../scripts/prepare_codex_stage1.py)。传入片目下载目录和作品名，`--context` 简述原片文件、所用音轨、画幅、参考样式、本期术语、已核更正及用户例外。只传必要资料。示例中的变量由主控按本期填写。
 
 ```powershell
-# Windows (PowerShell) — 短片默认 high，长片/复杂考据改 xhigh，第二阶段机械导出可降为 medium
-Get-Content -LiteralPath $promptFile -Raw -Encoding UTF8 | codex exec -m gpt-6.2-sol -c model_reasoning_effort=high -C 'e:\SideJob\subtitle-workbench' --add-dir $epDir -s workspace-write -o $outMsg -
+$batch = python -X utf8 scripts/prepare_codex_stage1.py "$epDir" --series "$series" --context "$brief" --write
+```
+
+- 省略 `--write` 只预览。写入时仅在本期 `工作稿/Codex派单/` 新建独立批次并返回路径。脚本读取[总库](knowledge/knowledge-base.json)生成摘要和版本号，可用 `--lookup "原词或别名"` 补查。核对适用范围和摘要省略部分。命中条目不代表已确认本句说话人。
+- 已核写法直接沿用。旧条目缺标签或结论来自有据可查的同剧更正时，用 `--known-person "姓名" "结论和出处"` 传给各任务，例如 `--known-person "Parn" "Miu 所饰角色，见 lenamiu-074"`。不要把旧稿猜测当作已核项。
+- 筛完仍疑似新人才用 `--new-person "姓名" "原片时码"`，同剧唯一匹配并有交接说明的已收录人名和别名可自动跳过。新梗、缺字段或真实冲突用 `--question "原片时码" "原词" "缺什么或哪条证据冲突"`，即使姓名命中也保留。选项可重复，同一问题合并时码。不要把初译备注中的「待查」整批转成联网任务。
+- 如有查证需求，生成时就带上前述参数。后续只新增查证问题时，仅派新批次的 `facts.md`，其他输出沿用同版已完成结果。出现同一事实的相反证据时，主控须核对并把结果传给合稿方。
+- 每个后台命令独立传入同一个批次路径和片目目录，角色名取自实际存在的 `review.md`、`picture.md`、`facts.md`。每次只运行下面的一条角色命令。主控负责派发，生成脚本本身不调用模型。第二阶段另写独立的合稿提示和回执。
+- 本机 `codex --version` 须与桌面版缓存格式兼容（实测须 **≥ 0.175.0**；旧版如 `0.142.0` 读桌面版 `models_cache.json` 会报 `missing field base_instructions` 并触发账号模型不可用错误）。
+- 两阶段都通过 `-C` 指向 Subtitle Workbench 仓库根目录，让每次新启动的 Codex CLI 加载根目录 `AGENTS.md`。Antigravity 写阶段提示词时，写明要读的工作流章节、当期 `工作稿/制作笔记.md` 路径（已有时）及本次例外。Codex 按这些入口打开相关文件，把实际采用的经验和本期验证结果写入交接摘要。[项目工作约定](../AGENTS.md) · [Codex 项目指令加载规则](https://learn.chatgpt.com/docs/agent-configuration/agents-md)
+- 保持原推理档位。短片常规任务可用 `high`，15 分钟以上、多人抢话或复杂考据用 `xhigh`，必要时用 `ultra`。纯机械导出可用 `medium`。文本筛查和画面任务关闭网页搜索。
+
+```powershell
+# PowerShell 7，主控为每个后台命令传入 $batch、$epDir、$role、$effort
+$promptFile = Join-Path $batch "$role.md"
+$outMsg = Join-Path $batch "$role.out.md"
+$flags = @()
+if ($role -ne 'facts') { $flags = @('-c', 'web_search="disabled"') }
+if (-not (Test-Path -LiteralPath $promptFile -PathType Leaf)) { throw "找不到本批提示词 $promptFile" }
+Get-Content -LiteralPath $promptFile -Raw -Encoding UTF8 | codex exec -m gpt-6.2-sol -c "model_reasoning_effort=$effort" @flags -C "$PWD" --add-dir "$epDir" -s workspace-write -o "$outMsg" -
 ```
 
 ```bash
-# macOS (zsh / bash) — 短片默认 high，长片/复杂考据改 xhigh，第二阶段机械导出可降为 medium
-codex exec -m gpt-6.2-sol -c model_reasoning_effort=high -C "$REPO_DIR" --add-dir "$EP_DIR" -s workspace-write -o "$OUT_MSG" - < "$PROMPT_FILE"
+# macOS，先用 python3 -X utf8 调用同一生成脚本
+flags=()
+if [ "$role" != facts ]; then flags=(-c 'web_search="disabled"'); fi
+codex exec -m gpt-6.2-sol -c "model_reasoning_effort=$effort" "${flags[@]}" -C "$PWD" --add-dir "$epDir" -s workspace-write -o "$batch/$role.out.md" - < "$batch/$role.md"
 ```
+
+#### 清单交接和合稿检查
+
+1. 文本任务全片筛完先交 G01 起的清单。全部 D 级和空中文对白、歌词要有同层完整覆盖，实质 C 级、漏句、指代冲突等按语义逐项筛，禁止为少听几处设数量上限。多个话轮可共用一个听辨窗。后到的画面或查证分歧由主控去重后另写同表头的 `补充终裁清单.tsv`，从 S01 起，不改已派编号。对已听项有新反证时也追加并回听，保留取舍。
+2. Gemini 在 `Gemini原声终裁结论.tsv` 逐项记录 `编号 匹配起点 层级 裁决操作 终裁说话人 终裁受话人 终裁泰文 终裁简体中文 终裁置信度 终裁依据`。一窗多行用 G15a、G15b 等，每条必查原行都要有结论。匹配起点用初译原行起点，同层同起点加 `初译行号`（表头为第 1 行）。确有漏句用「新增」并另记原声起止。听不清写「留空待核」并记入待复核表。无疑点时结论表也保留表头。
+3. 运行[只读检查](../scripts/check_gemini_review.py)，`work` 指本期工作稿，`sha` 取本批提示中的初译 SHA-256。确认旧清单已归档后，把第一条命令与文本任务一起放到后台，清单发布并通过检查就通知主控开始回听，不必等 `review.out.md`。超时只检查进度或继续等候，不取消正在推进的任务。所有派出任务和补充回听都结束后再运行第二条。检查失败只补对应缺口。
+
+```bash
+python -X utf8 scripts/check_gemini_review.py "$work" --sha256 "$sha" --wait 300
+python -X utf8 scripts/check_gemini_review.py "$work" --sha256 "$sha" --final
+```
+
+4. 脚本校验表格、版本、时码、必查覆盖和终裁编号。主控另核本批任务输出、实质 C 级取舍、跨节话轮、花字和查证未决点。变更初译后重核受影响的映射。合稿先应用有依据的修订，再按原声终裁覆盖，逐处检查说话人、受话人和相邻句。保留最新人工修改，冲突不自动覆盖。记录实际听校范围、未确认项及本批用时，工程检查与语言结论分开写。

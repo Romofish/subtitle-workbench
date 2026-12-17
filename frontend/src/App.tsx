@@ -7,6 +7,7 @@ import { DraftSpeakers, useDraftSpeakers } from './DraftSpeakers';
 import type { DraftSpeakerAssignment } from './DraftSpeakers';
 import { StudioIntake, SpeakerEvidence } from './Studio';
 import { Voices } from './Voices';
+import { VoiceStudio, VoiceStudioIcon } from './VoiceStudio';
 import { KnowledgeGlossary } from './KnowledgeGlossary';
 import { GeminiReviewDiff, StationExport } from './GeminiReviewDiff';
 import { GeminiHandoff } from './GeminiHandoff';
@@ -27,9 +28,10 @@ const toDraft = (segment: Segment): Draft => ({source_text:segment.source_text,z
   special_review:segment.special_review||false,special_review_note:segment.special_review_note||''});
 const same = (a: unknown,b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 type Dialog = null | 'import' | 'folder-import' | 'shortcuts' | 'split' | 'merge' | 'export' | 'history' | 'ai' | 'restore' | 'relink' | 'reimport' | 'gemini' | 'watch' | 'review';
-type WorkspaceView = 'intake' | 'library' | 'review' | 'settings' | 'knowledge';
+type WorkspaceView = 'intake' | 'library' | 'review' | 'settings' | 'knowledge' | 'voice-studio';
 function viewFromPath(): WorkspaceView | undefined {
   const path = window.location.pathname.replace(/\/+$/, '');
+  if (path === '/voice-studio') return 'voice-studio';
   return path === '/settings' ? 'settings' : path === '/knowledge' ? 'knowledge' : undefined;
 }
 type SaveStatus = 'saved' | 'dirty' | 'saving' | 'error' | 'conflict';
@@ -130,7 +132,7 @@ export default function App() {
     return data.projects;
   }
   function showView(next: WorkspaceView) {
-    const path = next === 'settings' ? '/settings' : next === 'knowledge' ? '/knowledge' : '/';
+    const path = next === 'settings' || next === 'knowledge' || next === 'voice-studio' ? '/' + next : '/';
     if (window.location.pathname !== path) {
       window.history.replaceState({ ...window.history.state, subtitleView: view }, '');
       window.history.pushState({ subtitleView: next }, '', path);
@@ -207,7 +209,7 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
   useEffect(() => {
-    if (view === 'settings' || view === 'knowledge') window.scrollTo(0, 0);
+    if (view === 'settings' || view === 'knowledge' || view === 'voice-studio') window.scrollTo(0, 0);
   }, [view]);
   useEffect(() => {if (!notice) return; const timer = setTimeout(() => setNotice(''), 5000); return () => clearTimeout(timer);}, [notice]);
 
@@ -478,13 +480,15 @@ export default function App() {
       <a className="brand" href="#" onClick={e=>e.preventDefault()}><span className="brand-symbol"><i/><i/><i/><i/></span><span>字幕工作台</span></a>
       <button className="new-project" title="素材与预处理" disabled={busy} onClick={()=>void navigate('intake')}><Icon name="folder"/>素材与预处理</button>
       <button className="new-project library-link" title="项目库" aria-current={view==='library'?'page':undefined} disabled={busy} onClick={()=>void navigate('library')}><Icon name="subtitle"/>项目库 <span>{projects.filter(p=>!p.removed_at).length}</span></button>
+      <button className="new-project voice-studio-link" title="声音创作中心" aria-current={view==='voice-studio'?'page':undefined}
+        disabled={busy} onClick={()=>void navigate('voice-studio')}><VoiceStudioIcon/>声音创作中心</button>
       <div className="sidebar-label">项目目录</div>
       <ProjectSidebar projects={projects} active={project?.project_id} busy={busy} open={id=>void loadProject(id)}/>
       <div className="sidebar-tools"><button title="本地语音识别" onClick={openTranscriptionCenter}><Icon name="sound"/>本地语音识别{transcription.tasks.some(t=>t.status==='queued'||t.status==='running')&&<span className="tiny-dot green"/>}</button><button title="恢复项目包" onClick={()=>setDialog('restore')}><Icon name="upload"/>恢复项目包</button><button title="知识与术语" disabled={busy} aria-current={view==='knowledge'?'page':undefined} onClick={()=>void navigate('knowledge')}><Icon name="book"/>知识与术语{project&&<span>v{project.glossary_version}</span>}</button><button title="模型与 Dot 巡查" onClick={()=>setDialog('watch')}><Icon name="history"/>模型与 Dot 巡查</button><button title="服务与设置" aria-current={view==='settings'?'page':undefined} disabled={busy} onClick={()=>void navigate('settings')}><Icon name="settings"/>服务与设置</button>{view==='review'&&<button className="nav-toggle" title={railNav?'展开侧栏':'收起侧栏'} aria-expanded={!railNav} onClick={()=>{const next=!navCollapsed;setNavCollapsed(next);localStorage.setItem('subtitle:nav-collapsed',next?'1':'0');}}><Icon name={railNav?'chevron':'prev'}/>{railNav?'展开侧栏':'收起侧栏'}</button>}</div>
 
     </aside>
     <main className="main">
-      <header className="topbar"><div className="breadcrumb"><Icon name="folder" size={16}/><span>工作空间</span><span className="slash">/</span><strong>{view==='settings'?'服务与设置':view==='knowledge'?'知识与术语':view==='library'?'项目库':intake?'素材与预处理':project?.name||'开始审阅'}</strong></div><div className="top-actions"><button className="icon-button" onClick={()=>setDialog('shortcuts')} aria-label="键盘快捷键" title="键盘快捷键"><Icon name="keyboard"/></button></div></header>
+      <header className="topbar"><div className="breadcrumb"><Icon name="folder" size={16}/><span>工作空间</span><span className="slash">/</span><strong>{view==='settings'?'服务与设置':view==='knowledge'?'知识与术语':view==='voice-studio'?'声音创作中心':view==='library'?'项目库':intake?'素材与预处理':project?.name||'开始审阅'}</strong></div><div className="top-actions"><button className="icon-button" onClick={()=>setDialog('shortcuts')} aria-label="键盘快捷键" title="键盘快捷键"><Icon name="keyboard"/></button></div></header>
       <div className={`content ${view==='review'&&project?'review-wide':''}`}>
         {error&&<div className={`banner error ${saveStatus==='conflict'?'conflict':''}`} role="alert"><Icon name="alert"/><span>{error}</span>{saveStatus==='error'&&<button onClick={()=>void save()}>重试保存</button>}<button className="icon-button" aria-label="关闭提示" onClick={()=>setError('')}><Icon name="close" size={16}/></button></div>}
         {saveStatus==='conflict'&&<section className="conflict-panel"><h3>编辑冲突 · 当前输入尚未提交</h3><p>服务端已保存版本：</p><pre>{(()=>{const s=conflictProject?.segments.find(s=>s.segment_id===selectedId);return s?`版本 ${s.revision} · ${timecode(s.start_ms)} → ${timecode(s.end_ms)}\n原文：${s.source_text}\n中文：${s.zh_text||'（为空）'}\n说话人：${s.speaker||'（未填写）'}\n受话人：${s.addressee||'（未填写）'}\n听音标记：${[s.overlap?'交叠发言':'',s.unclear?'听不清':''].filter(Boolean).join(' · ')||'无'}`:'正在读取已保存版本…';})()}</pre><div className="button-row"><button onClick={()=>{const s=conflictProject?.segments.find(s=>s.segment_id===selectedId);if(s&&conflictProject){putProject(conflictProject);savedDraft.current=toDraft(s);setSave('dirty');setError('');setNotice('已载入最新版本作为基准，将保存你当前保留的输入');}}}>保留当前输入并基于新版本保存</button><button onClick={()=>{if(conflictProject){const local=JSON.stringify(draftRef.current);localStorage.setItem('subtitle:conflict-draft',local);putProject(conflictProject);selectDraft(conflictProject,selectedId);setError('');setNotice('已使用服务端版本；冲突输入已备份到本机浏览器');}}}>采用已保存版本</button></div></section>}
@@ -498,6 +502,7 @@ export default function App() {
             openKnowledge={event=>{if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();void navigate('knowledge');}}
             backup={()=>void download('/backup','subtitle-workbench-backup.sqlite')}/>:
           view==='knowledge'?<KnowledgeGlossary project={project} onProject={updatedProject} openProjects={()=>void navigate('library')}/>:
+          view==='voice-studio'?<VoiceStudio/>:
           view==='library'?null:intake||!project?<StudioIntake key={archiveProject?.project_id||'sources'} project={archiveProject}
             controller={transcription} open={id=>void loadProject(id,'review')} openLibrary={()=>void navigate('intake',true)}
             openReview={()=>{if(archiveProject) void loadProject(archiveProject.project_id,'review');}}
@@ -530,8 +535,12 @@ export default function App() {
                   disabled={busy} selectCue={sid=>void selectSegment(sid)} apply={applySpeakerDraft}/>}
                 {current?<>
                 <p className="speaker-panel-cue">当前句 <b>{String(currentIndex+1).padStart(3,'0')}</b> · {draft.speaker||speakerDrafts.labels.get(current.segment_id)||'未填说话人'}</p>
-                <SpeakerEvidence pid={project.project_id} segment={current} matched={current.voice_evidence?.candidates.length===1 ? Array.from(voiceNames.get(current.voice_evidence.candidates[0])||[]) : []} names={Array.from(new Set(live.map(s=>s.speaker).filter(Boolean)))} assign={speaker=>edit({speaker})} hideChoices/>{thaiDrafts&&project.media&&<Voices key={project.project_id+current.segment_id} pid={project.project_id} cue={current} save={save} onProject={updatedProject} selectCue={sid=>void selectSegment(sid)}/>}
-                {!current.voice_evidence&&!(thaiDrafts&&project.media)&&<p className="speaker-panel-empty">这条字幕没有声音分人证据。可在左侧直接填说话人，或在字幕列表里多选后批量设定。</p>}
+                <SpeakerEvidence pid={project.project_id} segment={current} matched={current.voice_evidence?.candidates.length===1 ? Array.from(voiceNames.get(current.voice_evidence.candidates[0])||[]) : []} names={Array.from(new Set(live.map(s=>s.speaker).filter(Boolean)))} assign={speaker=>edit({speaker})} hideChoices/>
+                {project.media&&<Voices key={project.project_id} pid={project.project_id} cue={current}
+                  documentRevision={project.document_revision} segments={project.segments} disabled={busy} dirty={saveStatus!=='saved'}
+                  save={save} onProject={updatedProject} selectCue={sid=>void selectSegment(sid)}
+                  pausePlayback={()=>video.current?.pause()}/>}
+                {!current.voice_evidence&&!project.media&&<p className="speaker-panel-empty">这条字幕没有声音分人证据。可在左侧直接填说话人，或在字幕列表里多选后批量设定。</p>}
               </>:<p className="speaker-panel-empty">选择一条字幕后显示声音证据与样本库。</p>}</div>}
             </aside>}
           </section>

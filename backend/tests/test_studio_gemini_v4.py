@@ -50,7 +50,9 @@ def test_v4_av_package_and_frame_with_local_voice_reference(tmp_path, monkeypatc
     subprocess.run(["ffmpeg","-v","error","-i",str(source_file),"-map","0:a:0",str(work/"vocals.flac")],check=True)
     subprocess.run(["ffmpeg","-v","error","-i",str(work/"vocals.flac"),"-t","0.8",str(evidence/"A.wav")],check=True)
     with v4.studio_voices.library() as con:
-        con.execute("INSERT INTO studio_voice_samples VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        con.execute("""INSERT INTO studio_voice_samples
+                    (id,performer,cue_speaker,project_id,source_name,media_sha,track,start_ms,end_ms,model,vector,pcm,created)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                     ("example","Miu","Miu","ep","secret-voice-source",source["sha256"],1,0,2000,"internal-model","secret-vector",bytes(64000),"2026"))
     with connect() as con:
         con.execute("CREATE TABLE studio_comparisons(pid,clip,engine,thai,pcm_sha)")
